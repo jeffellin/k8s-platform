@@ -1,0 +1,66 @@
+# Test workload for Longhorn and the F1 scale-down (backlog F22). Not for production clusters.
+#
+# A StatefulSet of 3 pods, each with its own 1 GiB Longhorn volume (default StorageClass, so replicas = longhorn_replicas).
+# Every 5 s a pod appends "<seq> <pod> <node> <utc time>" to /data/log. The sequence is continuous across pod restarts,
+# so a gap or a reset to 1 after a node removal means data was lost.
+#
+# Spread: one pod per worker where possible (topologySpreadConstraints, soft), so removing any worker takes out a pod and a replica.
+#
+# Check:    kubectl -n longhorn-tester exec writer-0 -- tail -3 /data/log
+#           kubectl -n longhorn-tester exec writer-0 -- awk 'NR>1 && $1!=p+1 {print "GAP before line " NR} {p=$1}' /data/log
+# After F1 removes a worker: pods on it are rescheduled; the volume must reattach on another node with the log intact
+#           (sequence continues, no GAP). Also: kubectl -n longhorn-system get volumes.longhorn.io, nodes.longhorn.io
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: {name: writer, namespace: longhorn-tester}
+spec:
+  serviceName: writer
+  replicas: 3
+  podManagementPolicy: Parallel
+  selector: {matchLabels: {app: writer}}
+  template:
+    metadata: {labels: {app: writer}}
+    spec:
+      securityContext: {runAsNonRoot: true, runAsUser: 1000, runAsGroup: 1000, fsGroup: 1000, seccompProfile: {type: RuntimeDefault}}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector: {matchLabels: {app: writer}}
+      containers:
+        - name: writer
+          image: busybox:1.37
+          env:
+            - {name: POD, valueFrom: {fieldRef: {fieldPath: metadata.name}}}
+            - {name: NODE, valueFrom: {fieldRef: {fieldPath: spec.nodeName}}}
+          command:
+            - sh
+            - -c
+            - |
+              touch /data/log
+              seq=$(tail -n 1 /data/log | cut -d' ' -f1)
+              seq=${seq:-0}
+              while true; do
+                seq=$((seq+1))
+                echo "$seq $POD $NODE $(date -u +%FT%TZ)" >> /data/log
+                sync
+                sleep 5
+              done
+          readinessProbe:
+            exec: {command: [sh, -c, 'test -w /data/log && test $(( $(date +%s) - $(date -r /data/log +%s) )) -lt 30']}
+            periodSeconds: 10
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+          resources: {requests: {cpu: 5m, memory: 8Mi}, limits: {memory: 32Mi}}
+          volumeMounts: [{name: data, mountPath: /data}]
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: {requests: {storage: 1Gi}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: writer, namespace: longhorn-tester}
+spec:
+  clusterIP: None
+  selector: {app: writer}
