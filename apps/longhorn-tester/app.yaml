@@ -4,6 +4,7 @@
 # Every 5 s a pod appends "<seq> <pod> <node> <utc time>" to /data/log. The sequence is continuous across pod restarts,
 # so a gap or a reset to 1 after a node removal means data was lost.
 #
+# NOTE: do not use shell "dollar-brace" defaults in the script below: Flux postBuild substitution rewrites them before the pod sees them.
 # Spread: one pod per worker where possible (topologySpreadConstraints, soft), so removing any worker takes out a pod and a replica.
 #
 # Check:    kubectl -n longhorn-tester exec writer-0 -- tail -3 /data/log
@@ -39,7 +40,7 @@ spec:
             - |
               touch /data/log
               seq=$(tail -n 1 /data/log | cut -d' ' -f1)
-              seq=${seq:-0}
+              [ -n "$seq" ] || seq=0
               while true; do
                 seq=$((seq+1))
                 echo "$seq $POD $NODE $(date -u +%FT%TZ)" >> /data/log
