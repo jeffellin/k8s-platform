@@ -8,5 +8,5 @@ spec:
   storage: local-lvm
   network:
     controlPlaneIP: 192.168.10.57
-    workerIPs: [192.168.10.64,192.168.10.65]
-  workers: {count: 2}
+    workerIPs: [192.168.10.64]
+  workers: {count: 1}
