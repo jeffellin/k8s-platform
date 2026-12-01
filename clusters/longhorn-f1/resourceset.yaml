@@ -12,7 +12,7 @@ spec:
       cert_email: jeff@ellin.net
       aws_region: us-east-1
       zone_id: ZM4W2IR7IZJ3M
-      external_dns_txt_id: longhorn-test
+      external_dns_txt_id: longhorn-f1
   - name: metallb-config
     dependsOn:
     - name: metallb
@@ -20,15 +20,23 @@ spec:
       cert_email: jeff@ellin.net
       aws_region: us-east-1
       zone_id: ZM4W2IR7IZJ3M
-      external_dns_txt_id: longhorn-test
-      metal_lb_address_pool: 192.168.11.50-192.168.11.59
+      external_dns_txt_id: longhorn-f1
+      metal_lb_address_pool: 192.168.11.15-192.168.11.24
   - name: metrics-server
     dependsOn: []
     vars:
       cert_email: jeff@ellin.net
       aws_region: us-east-1
       zone_id: ZM4W2IR7IZJ3M
-      external_dns_txt_id: longhorn-test
+      external_dns_txt_id: longhorn-f1
+  - name: longhorn
+    dependsOn: []
+    vars:
+      cert_email: jeff@ellin.net
+      aws_region: us-east-1
+      zone_id: ZM4W2IR7IZJ3M
+      external_dns_txt_id: longhorn-f1
+      longhorn_replicas: '3'
   - name: contour
     dependsOn:
     - name: metallb-config
@@ -36,14 +44,14 @@ spec:
       cert_email: jeff@ellin.net
       aws_region: us-east-1
       zone_id: ZM4W2IR7IZJ3M
-      external_dns_txt_id: longhorn-test
+      external_dns_txt_id: longhorn-f1
   - name: cert-manager
     dependsOn: []
     vars:
       cert_email: jeff@ellin.net
       aws_region: us-east-1
       zone_id: ZM4W2IR7IZJ3M
-      external_dns_txt_id: longhorn-test
+      external_dns_txt_id: longhorn-f1
   - name: cluster-issuers
     dependsOn:
     - name: cert-manager
@@ -51,14 +59,14 @@ spec:
       cert_email: jeff@ellin.net
       aws_region: us-east-1
       zone_id: ZM4W2IR7IZJ3M
-      external_dns_txt_id: longhorn-test
+      external_dns_txt_id: longhorn-f1
   - name: external-dns
     dependsOn: []
     vars:
       cert_email: jeff@ellin.net
       aws_region: us-east-1
       zone_id: ZM4W2IR7IZJ3M
-      external_dns_txt_id: longhorn-test
+      external_dns_txt_id: longhorn-f1
   - name: hello-nginx
     dependsOn:
     - name: contour
@@ -68,16 +76,16 @@ spec:
       cert_email: jeff@ellin.net
       aws_region: us-east-1
       zone_id: ZM4W2IR7IZJ3M
-      external_dns_txt_id: longhorn-test
-      hello_host: hello-longhorn-test.ellin.net
-  - name: longhorn
-    dependsOn: []
+      external_dns_txt_id: longhorn-f1
+      hello_host: hello-longhorn-f1.ellin.net
+  - name: longhorn-tester
+    dependsOn:
+    - name: longhorn
     vars:
       cert_email: jeff@ellin.net
       aws_region: us-east-1
       zone_id: ZM4W2IR7IZJ3M
-      external_dns_txt_id: longhorn-test
-      longhorn_replicas: '3'
+      external_dns_txt_id: longhorn-f1
   resourcesTemplate: |
     apiVersion: kustomize.toolkit.fluxcd.io/v1
     kind: Kustomization
