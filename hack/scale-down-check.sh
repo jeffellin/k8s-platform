@@ -81,6 +81,8 @@ for ((n=${#remove[@]}-1; n>=0; n--)); do
   blocked="$(jq -r --argjson pods "$(jq '[.items[] | select((.metadata.ownerReferences // [])[0].kind != "DaemonSet") | .metadata.namespace] | unique' <<<"$pods")" \
     '.items[] | select(.metadata.namespace as $ns | $pods | index($ns)) | select((.status.disruptionsAllowed // 0) == 0)
      | "\(.metadata.namespace)/\(.metadata.name)"' <<<"$pdbs")"
+  lhpdb="$(grep '^longhorn-system/instance-manager' <<<"$blocked" || true)"; blocked="$(grep -v '^longhorn-system/instance-manager' <<<"$blocked" || true)"
+  [[ -z "$lhpdb" ]] || note "Longhorn instance-manager PodDisruptionBudget(s) allow 0 disruptions while this node holds replicas. Expected: the scale-down Job evicts the replicas before it drains. Only drain by hand after evicting (docs/talos-cluster-runbook.md, \"Scaling down with Longhorn volumes\")."
   [[ -z "$blocked" ]] || note "PodDisruptionBudget(s) allowing 0 disruptions right now: $(tr '\n' ' ' <<<"$blocked")(the drain would block, exit 4)"
 done
 
