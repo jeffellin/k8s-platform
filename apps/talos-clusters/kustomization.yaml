@@ -5,3 +5,4 @@ resources:
 - mcp-demos.yaml
 - test2.yaml
 - longhorn-f1.yaml
+- mixeddisk.yaml

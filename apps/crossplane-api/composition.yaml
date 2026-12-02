@@ -39,22 +39,32 @@ spec:
           {{- /* The platform Job has its own revision so a change to it re-runs only that (idempotent) layer, not talos/verify, on live clusters. */ -}}
           {{- $prev := "p3" -}}
           {{- $teardown := eq (dig "metadata" "annotations" "platform.ellin.net/teardown" "" $xr) "true" -}}
-          {{- $node := $xr.spec.node | default $px.defaultNode -}}
-          {{- $nodeCfg := index $px.nodes $node -}}
           {{- /* The VM and Talos Jobs describe how the nodes were CREATED, so they use the version the cluster was created with (status.createdTalosVersion,
                  recorded on the first reconcile; clusters that predate the field fall back to spec.talosVersion). spec.talosVersion is the version the cluster
                  should RUN: changing it must not change these Jobs (pod templates are immutable); the upgrade moves the nodes (backlog F2). */ -}}
           {{- $createdVersion := dig "status" "createdTalosVersion" $xr.spec.talosVersion $xr -}}
-          {{- $tmpl := index $nodeCfg.templates $createdVersion -}}
-          {{- $storage := $xr.spec.storage | default $nodeCfg.storage -}}
-          {{- $ciStorage := $xr.spec.cloudInitStorage | default $nodeCfg.cloudInitStorage | default (dig "vm" "cloudInitStorage" "" $env) | default "" -}}
+          {{- /* F31: placement per role. node = <role>.node, else spec.node, else the EnvironmentConfig defaultNode; storage = <role>.storage, else spec.storage,
+                 else that node's storage. The template follows the node and the created version. Same values for every VM of a role (no per-VM placement). */ -}}
+          {{- $roleSpecs := dict "controlPlane" ($xr.spec.controlPlane | default dict) "workers" ($xr.spec.workers | default dict) -}}
+          {{- $place := dict -}}
+          {{- range $role, $rs := $roleSpecs -}}
+          {{- $rnode := $rs.node | default $xr.spec.node | default $px.defaultNode -}}
+          {{- $rcfg := index $px.nodes $rnode -}}
+          {{- if not $rcfg }}{{ fail (printf "%s: node %s is not in the EnvironmentConfig (known: %s)" $role $rnode (join ", " (keys $px.nodes | sortAlpha))) }}{{ end -}}
+          {{- $_ := set $place $role (dict "node" $rnode "cfg" $rcfg "tmpl" (index $rcfg.templates $createdVersion) "storage" ($rs.storage | default $xr.spec.storage | default $rcfg.storage)) -}}
+          {{- end -}}
+          {{- /* cloud-init drive storage: spec.cloudInitStorage, else the role's node cloudInitStorage, else the EnvironmentConfig default. */ -}}
+          {{- range $role, $pl := $place -}}
+          {{- $_ := set $pl "ciStorage" ($xr.spec.cloudInitStorage | default $pl.cfg.cloudInitStorage | default (dig "vm" "cloudInitStorage" "" $env) | default "") -}}
+          {{- end -}}
+          {{- $cpPl := $place.controlPlane -}}
           {{- /* linked (default) or full: spec.cloneType, else the EnvironmentConfig's vm.cloneType. Only affects VMs cloned afterwards. */ -}}
           {{- $cloneType := $xr.spec.cloneType | default (dig "vm" "cloneType" "" $env) | default "linked" -}}
           {{- $nodes := list -}}
-          {{- $cp := dict "name" (printf "%s-cp-1" $name) "ip" $xr.spec.network.controlPlaneIP "spec" $xr.spec.controlPlane -}}
+          {{- $cp := dict "name" (printf "%s-cp-1" $name) "ip" $xr.spec.network.controlPlaneIP "spec" $xr.spec.controlPlane "pl" $cpPl -}}
           {{- $nodes = append $nodes $cp -}}
           {{- range $i, $ip := $xr.spec.network.workerIPs -}}
-          {{- $nodes = append $nodes (dict "name" (printf "%s-w-%d" $name (add $i 1)) "ip" $ip "spec" $xr.spec.workers) -}}
+          {{- $nodes = append $nodes (dict "name" (printf "%s-w-%d" $name (add $i 1)) "ip" $ip "spec" $xr.spec.workers "pl" $place.workers) -}}
           {{- end -}}
           {{- if $teardown }}
           {{- $dobs := (index ($.observed.resources | default dict) (printf "teardown-%s-%s" $name $rev)) | default dict -}}
@@ -126,7 +136,9 @@ spec:
           status:
             phase: {{ if $tdone }}TornDown{{ else }}TearingDown{{ end }}
           {{- else }}
-          {{- if not $tmpl }}{{ fail (printf "no Proxmox template for talosVersion %s on node %s: build it (hack/build-talos-template.sh) and add it to the EnvironmentConfig" $createdVersion $node) }}{{ end }}
+          {{- range $role, $pl := $place }}
+          {{- if and (not $pl.tmpl) (or (eq $role "controlPlane") (gt (len ($xr.spec.network.workerIPs | default list)) 0)) }}{{ fail (printf "no Proxmox template for talosVersion %s on node %s (%s): build it (hack/build-talos-template.sh) and add it to the EnvironmentConfig" $createdVersion $pl.node $role) }}{{ end }}
+          {{- end }}
           {{- $ready := 0 -}}
           {{- /* F1 scale-down. A worker the XR no longer lists is still present in the OBSERVED resources (its vm-<name>-w-N Object), which is
                  how we know it was removed: workers above the desired count are counted here, then not rendered again (they are handed to the
@@ -185,14 +197,14 @@ spec:
                         env:
                         - {name: PVE_ENDPOINT, value: {{ $px.endpoint | quote }}}
                         - {name: PVE_INSECURE, value: {{ if $px.insecureTLS }}"1"{{ else }}"0"{{ end }}}
-                        - {name: TEMPLATE_ID, value: {{ $tmpl | quote }}}
-                        - {name: TARGET_NODE, value: {{ $node | quote }}}
-                        - {name: STORAGE, value: {{ $storage | quote }}}
+                        - {name: TEMPLATE_ID, value: {{ $n.pl.tmpl | quote }}}
+                        - {name: TARGET_NODE, value: {{ $n.pl.node | quote }}}
+                        - {name: STORAGE, value: {{ $n.pl.storage | quote }}}
                         - {name: CLONE_TYPE, value: {{ $cloneType | quote }}}
-                        {{- if $ciStorage }}
-                        - {name: CI_STORAGE, value: {{ $ciStorage | quote }}}
+                        {{- if $n.pl.ciStorage }}
+                        - {name: CI_STORAGE, value: {{ $n.pl.ciStorage | quote }}}
                         {{- end }}
-                        - {name: BRIDGE, value: {{ $nodeCfg.bridge | quote }}}
+                        - {name: BRIDGE, value: {{ $n.pl.cfg.bridge | quote }}}
                         - {name: PREFIX, value: {{ $env.network.prefix | quote }}}
                         - {name: GATEWAY, value: {{ $env.network.gateway | quote }}}
                         - {name: NAMESERVER, value: {{ $env.network.dns | quote }}}
@@ -340,14 +352,15 @@ spec:
                         - {name: SCHEMATIC, value: {{ $env.talos.schematic | quote }}}
                         - {name: PVE_ENDPOINT, value: {{ $px.endpoint | quote }}}
                         - {name: PVE_INSECURE, value: {{ if $px.insecureTLS }}"1"{{ else }}"0"{{ end }}}
-                        - {name: TEMPLATE_ID, value: {{ $tmpl | quote }}}
-                        - {name: TARGET_NODE, value: {{ $node | quote }}}
-                        - {name: STORAGE, value: {{ $storage | quote }}}
+                        {{- /* Placement here is the control plane's: this Job's clone step is a no-op for VMs the clone Jobs already created (the VM ID exists), so per-role worker values are not needed. */}}
+                        - {name: TEMPLATE_ID, value: {{ $cpPl.tmpl | quote }}}
+                        - {name: TARGET_NODE, value: {{ $cpPl.node | quote }}}
+                        - {name: STORAGE, value: {{ $cpPl.storage | quote }}}
                         - {name: CLONE_TYPE, value: {{ $cloneType | quote }}}
-                        {{- if $ciStorage }}
-                        - {name: CI_STORAGE, value: {{ $ciStorage | quote }}}
+                        {{- if $cpPl.ciStorage }}
+                        - {name: CI_STORAGE, value: {{ $cpPl.ciStorage | quote }}}
                         {{- end }}
-                        - {name: BRIDGE, value: {{ $nodeCfg.bridge | quote }}}
+                        - {name: BRIDGE, value: {{ $cpPl.cfg.bridge | quote }}}
                         - {name: PREFIX, value: {{ $env.network.prefix | quote }}}
                         - {name: GATEWAY, value: {{ $env.network.gateway | quote }}}
                         - {name: NAMESERVER, value: {{ $env.network.dns | quote }}}

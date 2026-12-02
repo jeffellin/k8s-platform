@@ -1,0 +1,12 @@
+# Created by hack/new-talos-cluster.sh. Teardown: kubectl annotate taloscluster mixeddisk platform.ellin.net/teardown=true,
+# wait for PHASE=TornDown, delete the object, then hack/new-talos-cluster.sh --remove mixeddisk.
+apiVersion: platform.ellin.net/v1alpha1
+kind: TalosCluster
+metadata: {name: mixeddisk, namespace: default}
+spec:
+  node: pve
+  network:
+    controlPlaneIP: 192.168.10.65
+    workerIPs: [192.168.10.66, 192.168.10.67]
+  controlPlane: {storage: local-lvm}
+  workers: {count: 2, storage: trunasfast-storage}

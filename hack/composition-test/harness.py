@@ -147,3 +147,36 @@ g,e=render('new',xr('v1.14.5'),vms_ready=False); check('T3 neither set: falls ba
 env['vm']['cloneType']='full'
 h,e=render('new',xr('v1.14.5'),vms_ready=False); check('T4 EnvironmentConfig full is the default', clone_env(h).get('CLONE_TYPE')=='full', e or '')
 env.clear(); env.update(env_saved)
+
+# ---- F31 per-role placement ----
+def wxr(**kw):   # 1 worker; kw: spec top-level extras, cp=..., w=... role overrides
+    x=xr('v1.14.5'); x['spec'].pop('storage',None)
+    x['spec']['network']['workerIPs']=['192.168.10.58']; x['spec']['workers']={'count':1,**kw.pop('w',{})}
+    x['spec']['controlPlane']=kw.pop('cp',{}); x['spec'].update(kw); return x
+def two(x):
+    d,e=render('new',x,vms_ready=False)
+    if d is None: return None,None,e
+    return clone_env(d,'vm-demo1-cp-1-r5'),clone_env(d,'vm-demo1-w-1-r5'),None
+cpe,we,e=two(wxr(cp={'storage':'local-lvm'},w={'storage':'truenas-fast-storage'}))
+check('P1 mixed storage: cp local-lvm, worker NAS', cpe and cpe['STORAGE']=='local-lvm' and we['STORAGE']=='truenas-fast-storage', e or '')
+cpe,we,e=two(wxr(storage='truenas-fast-storage',cp={'storage':'local-lvm'}))
+check('P2 role overrides spec.storage; worker inherits it', cpe and cpe['STORAGE']=='local-lvm' and we['STORAGE']=='truenas-fast-storage', e or '')
+cpe,we,e=two(wxr(w={'node':'pve2'}))
+check('P3 worker on pve2 gets pve2 default storage, bridge and template', cpe and cpe['TARGET_NODE']=='pve' and cpe['STORAGE']=='local-lvm' and cpe['TEMPLATE_ID']=='9100' and we['TARGET_NODE']=='pve2' and we['STORAGE']=='truenas-fast-storage' and we['TEMPLATE_ID']=='9102', str((cpe,we,e)))
+cpe,we,e=two(wxr(node='pve2'))
+check('P4 spec.node applies to both roles', cpe and cpe['TARGET_NODE']==we['TARGET_NODE']=='pve2', e or '')
+cpe,we,e=two(wxr())
+check('P5 no per-role fields: both roles identical placement', cpe and all(cpe[k]==we[k] for k in ('TARGET_NODE','STORAGE','TEMPLATE_ID','BRIDGE','CI_STORAGE')), e or '')
+_,_,e=two(wxr(w={'node':'nope'}))
+check('P6 unknown role node fails clearly', e and 'workers: node nope is not in the EnvironmentConfig' in e, (e or '')[:160])
+_,_,e=two(wxr(cp={'node':'pve2'},talosVersion='v1.14.6'))
+check('P7 missing template for a role names the role and node', e and 'on node pve2 (controlPlane)' in e, (e or '')[:160])
+# Talos Job follows the control plane
+d,e=render_obs('new',wxr(cp={'storage':'local-lvm'},w={'storage':'truenas-fast-storage'}),{k:done() for k in ['vm-demo1-cp-1-r5','vm-demo1-w-1-r5']})
+te={x['name']:x['value'] for x in jobs(d)['talos-demo1-r5']['spec']['template']['spec']['containers'][0]['env']} if d and 'talos-demo1-r5' in jobs(d) else {}
+check('P8 talos Job carries the control plane placement', te.get('STORAGE')=='local-lvm', str(te.get('STORAGE')) + (e or ''))
+# P9: regression: clusters without per-role fields render identical Jobs to BASE_REF (no Job revision bump needed)
+for label,x in (('cp only',xr('v1.14.5')),('with a worker, spec.storage',(lambda y:(y['spec']['network'].update(workerIPs=['192.168.10.58']),y['spec'].update(workers={'count':1}),y)[2])(xr('v1.14.5')))):
+    ob={k:done() for k in ['vm-demo1-cp-1-r5','vm-demo1-w-1-r5']}
+    o_,_e=render_obs('old',x,ob); n_,_e2=render_obs('new',x,ob)
+    check('P9 '+label+': Objects identical to BASE_REF',bool(o_ and n_) and jobs(o_)==jobs(n_),(_e or _e2 or ''))

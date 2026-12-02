@@ -111,3 +111,21 @@ clusters:
         options:
           hello_host: hello-longhorn-f1.ellin.net
       - name: longhorn-tester       # StatefulSet writing a sequence log to Longhorn volumes, to check data survives F1 scale-down
+
+  mixeddisk:                              # Crossplane-built Talos cluster (XR apps/talos-clusters/mixeddisk.yaml): CP 192.168.10.65, 2 worker(s)
+    secrets: manager
+    vars:
+      external_dns_txt_id: mixeddisk
+    apps:
+      - name: metallb
+      - name: metallb-config
+        options:
+          metal_lb_address_pool: 192.168.11.35-192.168.11.44
+      - name: metrics-server
+      - name: contour
+      - name: cert-manager
+      - name: cluster-issuers
+      - name: external-dns
+      - name: hello-nginx
+        options:
+          hello_host: hello-mixeddisk.ellin.net
