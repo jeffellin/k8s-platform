@@ -9,4 +9,4 @@ spec:
     controlPlaneIP: 192.168.10.65
     workerIPs: [192.168.10.66, 192.168.10.67]
   controlPlane: {storage: local-lvm}
-  workers: {count: 2, storage: truenas-fast-stroage}
+  workers: {count: 2, storage: truenas-fast-storage}
