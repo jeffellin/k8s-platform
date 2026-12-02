@@ -141,6 +141,70 @@ To retry, delete the Job on the manager: `kubectl -n talos-automation delete job
 
 Only if the Job is disabled (`LONGHORN=0`). Order matters: lower each volume's `spec.numberOfReplicas` to the workers you keep, wait until `healthy`, then patch the worker's Longhorn node with `{"spec":{"allowScheduling":false,"evictionRequested":true}}`, wait until `kubectl -n longhorn-system get replicas.longhorn.io -o wide` shows nothing on it, and only then merge the scale-down. Afterwards delete a lingering `nodes.longhorn.io <worker>`. The reference runbook has the same steps with more detail.
 
+## Task: my cluster is stuck in "VMsCreating"
+
+**Use when:** `kubectl -n default get taloscluster <name>` shows `PHASE VMsCreating` and `READY False` for more than about 15 minutes. The cluster only moves on when **every** VM (control plane and all workers) has been cloned, so one bad worker holds up the whole cluster.
+
+### Before you start
+
+- **Slow is not stuck.** A full clone onto the TrueNAS storage takes 5 to 11 minutes per VM (a linked clone takes seconds). A clone Job that is `Running` is working: wait. A template on `local-lvm` cloned onto the NAS is always a full clone (the log says `using a full clone`).
+- All commands in this task use the **manager's** kubeconfig (`_talos/lab-manager/kubeconfig`).
+
+### Steps (every cluster)
+
+1. See which VMs are not ready:
+   ```bash
+   kubectl -n default get taloscluster <name> -o jsonpath='{range .status.conditions[*]}{.type}={.status} {.reason} {.message}{"\n"}{end}'
+   ```
+   `Ready=False Creating Unready resources: vm-<name>-w-1-r5, ...` names the VMs that are still waiting. `Synced=False` with a message is a render error (for example `no Proxmox template for talosVersion ...`): read it, it names the fix.
+2. Look at the clone Jobs, one per VM:
+   ```bash
+   kubectl -n talos-automation get jobs -l platform.ellin.net/cluster=<name>
+   ```
+   | Job status | What it means | Next |
+   |---|---|---|
+   | `Running` | Cloning. Normal for up to ~11 min on the NAS | Wait; follow it with step 3 |
+   | `Complete` | That VM is done | Nothing |
+   | `Failed` (0/1) | Gave up after 4 tries | **Sub-task below** |
+   | No Job for a VM | Crossplane has not rendered it yet, or it was just deleted | Wait 1 minute (provider polls every 30s); if still missing, `kubectl -n default get object vm-<name>-<node>-<rev>` and read its conditions |
+3. Read the log of the VM that is not `Complete` (the Job name is `clone-<node name>-<rev>`, for example `clone-<name>-w-1-r5`):
+   ```bash
+   kubectl -n talos-automation logs job/clone-<name>-w-1-r5 --tail=20
+   ```
+   The first lines (`plan: clone ... on <node>; ... on <storage>`) show exactly which node, storage and template this VM used. Compare them with the XR (`kubectl -n default get taloscluster <name> -o jsonpath='{.spec}'`).
+
+### Sub-task: the VM failed to create in Proxmox
+
+**Use when:** a clone Job is `Failed`, or its log ends in `API error on POST ...` or `task failed: ...`.
+
+1. Read the error in the log and find it in this table:
+
+   | What the log says | What it means | What to do |
+   |---|---|---|
+   | `storage '<id>' does not exist` | Wrong storage name. **The XRD only checks the characters, not that the storage exists**, so a typo gets through (a real one: `trunasfast-storage`) | Check the spelling against the node: `pvesm status` on the Proxmox host. Fix `storage` in `apps/talos-clusters/<name>.yaml` (`spec.storage`, `controlPlane.storage` or `workers.storage`) |
+   | `Permission check failed (/storage/<id>, Datastore.AllocateSpace)` | The Proxmox token has no rights on that storage | Grant the role to the user **and** the token: `docs/proxmox-datastore-acl-runbook.md` |
+   | `can't clone to non-shared storage` | A VM on another node (`node: pve2`) can only be cloned onto shared storage | Use a shared storage for that role, or put it on the node that owns the template |
+   | `403 ... VM.Config.CDROM` | The token cannot move the cloud-init drive | `pveum role modify TalosProvisioner --append 1 --privs VM.Config.CDROM`, then delete the Job |
+   | `Insecure dependency in exec` at start | The cloud-init drive is on the iSCSI storage | Set `cloudInitStorage` (default `cloud-init-shared`) |
+   | A LUN or `lun` ID error while several VMs clone at once onto the NAS | The LUN-ID race, #86 | Delete the failed Jobs one at a time so the clones do not run in parallel |
+   | `node ... is not in the EnvironmentConfig` or `no Proxmox template ... on node <n> (<role>)` | The role's node or its template is not registered | Add the node or the template to `apps/crossplane-environment/environmentconfig.yaml` (`hack/build-talos-template.sh`) |
+   | `VM <id> exists ... but is stopped` | A VM with that ID is already in Proxmox (an earlier run, or an ID taken by something else) | Check it in Proxmox. If it is yours the script starts it; if it is not, pick other IPs |
+
+2. **Fix the cause in Git**, not on the manager: edit `apps/talos-clusters/<name>.yaml` (or the EnvironmentConfig), PR, merge. Kick Flux.
+3. **Check that the fix is really on the manager before you touch the Job.** The Job is rebuilt from the XR, so deleting it early recreates it with the same bad value:
+   ```bash
+   kubectl -n default get taloscluster <name> -o jsonpath='{.spec}'
+   ```
+   It must show your new value. If it does not, look at `kubectl -n flux-system get kustomization talos-clusters`: while the cluster is not Ready it can sit in a health check of the **old** commit for up to 20 minutes before it applies the new one. Wait it out, or correct the one field on the live XR to the same value that is in Git (`kubectl -n default patch taloscluster <name> --type merge -p '{"spec":{...}}'`); Flux then finds nothing to change.
+4. Delete the failed **Job** (not the Object). A Job's pod template is immutable, so Crossplane cannot patch the new value in; it recreates the Job when it is gone:
+   ```bash
+   kubectl -n talos-automation delete job clone-<name>-w-1-r5 clone-<name>-w-2-r5
+   ```
+   Within about a minute `kubectl -n talos-automation get jobs -l platform.ellin.net/cluster=<name>` shows them `Running` again. Read the log (step 3 above): the `plan:` line must show the new value.
+5. When the last clone Job is `Complete`, the cluster moves on by itself (`TalosApplying`, `KubernetesVerifying`, `PlatformApplying`, `Ready`).
+
+If the log says a VM was **half created** (a failed full clone can leave a locked or partial VM with the new ID in Proxmox), look for it in the Proxmox UI or `qm list` on the node, and remove it (`qm unlock <id>` then `qm destroy <id> --purge`) before deleting the Job. **Not tested**: check that the VM is yours (its name is `<name>-cp-1` or `<name>-w-N`) before destroying anything.
+
 ## Kick Flux
 
 Flux on the manager checks `main` about every 10 minutes. To apply a merged change now (manager kubeconfig):
