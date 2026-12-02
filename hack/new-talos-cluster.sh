@@ -285,9 +285,9 @@ if a.dry_run: print("\ndry-run: no files changed"); sys.exit(0)
 
 if a.reserve:
     cat = lambda node: {"pve": "VMs — homelab-1 (pve)", "pve2": "VMs — homelab-3 (pve2)"}.get(node, f"VMs ({node})")
-    recs = [dict(type="vm", name=f"{n}-cp-1", ip=str(cp), vm_id=vmid(cp), pve_node=cp_pve, cluster=n, category=cat(cp_pve), managed_by=f"Not Terraform: Crossplane TalosCluster {n} control plane")]
-    recs += [dict(type="vm", name=f"{n}-w-{i+1}", ip=str(w), vm_id=vmid(w), pve_node=w_pve, cluster=n, category=cat(w_pve), managed_by=f"Not Terraform: Crossplane TalosCluster {n} worker") for i, w in enumerate(wips)]
-    recs += [dict(type="metallb", name=f"MetalLB — {n}", ip=str(lb[0]), ip_end=str(lb[1]), cluster=n, category="MetalLB pools (VLAN 10)", description="Crossplane-built cluster")]
+    recs = [dict(type="vm", name=f"{n}-cp-1", ip=str(cp), vm_id=vmid(cp), pve_node=cp_pve, cluster=n, category=cat(cp_pve), managed_by="lab-manager")]
+    recs += [dict(type="vm", name=f"{n}-w-{i+1}", ip=str(w), vm_id=vmid(w), pve_node=w_pve, cluster=n, category=cat(w_pve), managed_by="lab-manager") for i, w in enumerate(wips)]
+    recs += [dict(type="metallb", name=f"MetalLB — {n}", ip=str(lb[0]), ip_end=str(lb[1]), cluster=n, category="MetalLB pools (VLAN 10)", managed_by="lab-manager")]
     made = []
     for r in recs:
         try: made.append(ipam("POST", "/assignments", {**r, "network_id": IPAM_NET["id"]})["id"])
