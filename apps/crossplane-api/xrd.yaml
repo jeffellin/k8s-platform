@@ -72,6 +72,12 @@ spec:
                 type: object
                 default: {}
                 properties:
+                  node: {type: string, description: "Proxmox node for this role's VMs (default spec.node, then the EnvironmentConfig defaultNode). Only decides where VMs are first cloned; changing it later moves nothing."}
+                  storage:
+                    type: string
+                    maxLength: 64
+                    pattern: '^[A-Za-z0-9][A-Za-z0-9._-]*$'
+                    description: "Proxmox storage ID for this role's system and data disks (default spec.storage, then the role node's storage in the EnvironmentConfig). Only decides where VMs are first cloned; changing it later moves nothing. Must exist on the role's node."
                   cpu: {type: integer, minimum: 2}
                   memoryMiB: {type: integer, minimum: 4096}
                   dataDiskGiB: {type: integer, minimum: 0}
@@ -80,6 +86,12 @@ spec:
                 default: {count: 0}
                 properties:
                   count: {type: integer, minimum: 0, default: 0}
+                  node: {type: string, description: "Proxmox node for this role's VMs (default spec.node, then the EnvironmentConfig defaultNode). Only decides where VMs are first cloned; changing it later moves nothing."}
+                  storage:
+                    type: string
+                    maxLength: 64
+                    pattern: '^[A-Za-z0-9][A-Za-z0-9._-]*$'
+                    description: "Proxmox storage ID for this role's system and data disks (default spec.storage, then the role node's storage in the EnvironmentConfig). Only decides where VMs are first cloned; changing it later moves nothing. Must exist on the role's node."
                   cpu: {type: integer, minimum: 2}
                   memoryMiB: {type: integer, minimum: 4096}
                   dataDiskGiB: {type: integer, minimum: 0}

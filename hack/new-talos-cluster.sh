@@ -4,7 +4,8 @@
 # and the VLAN 10 allocation rows. Review the diff, then commit + PR; merging is the "one commit".
 #
 #   hack/new-talos-cluster.sh <name> [--workers N] [--cp-ip IP] [--worker-ips IP,IP] [--lb-range A-B]
-#                             [--hello-host HOST] [--node NODE] [--storage ID] [--alloc-doc PATH] [--write-alloc] [--dry-run]
+#                             [--hello-host HOST] [--node NODE] [--storage ID]
+#                             [--cp-node NODE] [--cp-storage ID] [--worker-node NODE] [--worker-storage ID] [--alloc-doc PATH] [--write-alloc] [--dry-run]
 #   hack/new-talos-cluster.sh --teardown <name>   # step 1 of delete: puts the teardown annotation in apps/talos-clusters/<name>.yaml (F12)
 #   hack/new-talos-cluster.sh --remove <name>     # step 2, after teardown + delete (docs/crossplane-cluster-lifecycle.md 8.1); also cleans leftovers
 #
@@ -25,6 +26,10 @@ ap.add_argument("--workers", type=int, default=0)
 ap.add_argument("--cp-ip"); ap.add_argument("--worker-ips"); ap.add_argument("--lb-range"); ap.add_argument("--hello-host")
 ap.add_argument("--node", help="Proxmox node for the VMs (must be in the EnvironmentConfig; default: its defaultNode)")
 ap.add_argument("--storage", help="Proxmox storage ID for the VM disks (default: the node's storage in the EnvironmentConfig)")
+ap.add_argument("--cp-node", help="Proxmox node for the control plane (default: --node, then the EnvironmentConfig defaultNode)")
+ap.add_argument("--cp-storage", help="Proxmox storage ID for the control plane disks (default: --storage, then its node's storage)")
+ap.add_argument("--worker-node", help="Proxmox node for the workers (default: --node, then the EnvironmentConfig defaultNode)")
+ap.add_argument("--worker-storage", help="Proxmox storage ID for the worker disks (default: --storage, then its node's storage)")
 ap.add_argument("--alloc-doc"); ap.add_argument("--write-alloc", action="store_true"); ap.add_argument("--dry-run", action="store_true")
 a = ap.parse_args(sys.argv[2:])
 
@@ -122,15 +127,20 @@ cfg = yaml.safe_load(CLUSTERS.read_text())
 if n in cfg["clusters"]: die(f"{n} already in clusters.yaml")
 if (XRDIR / f"{n}.yaml").exists(): die(f"{XRDIR.relative_to(root)}/{n}.yaml already exists")
 if a.workers < 0: die("--workers must be >= 0")
-if a.storage and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}", a.storage): die("--storage must be a Proxmox storage ID (letters, digits, . _ -)")
-if a.node:
+for opt in ("storage", "cp_storage", "worker_storage"):
+    if getattr(a, opt) and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}", getattr(a, opt)): die(f"--{opt.replace('_', '-')} must be a Proxmox storage ID (letters, digits, . _ -)")
+if a.workers == 0 and (a.worker_node or a.worker_storage): die("--worker-node/--worker-storage need --workers >= 1")
+if a.node or a.cp_node or a.worker_node:
     envf = root / "apps" / "crossplane-environment" / "environmentconfig.yaml"
     try:
         nodes = yaml.safe_load(envf.read_text())["data"]["proxmox"]["nodes"]
     except Exception as e:
         die(f"cannot read nodes from {envf.relative_to(root)}: {e}")
-    if a.node not in nodes: die(f"node {a.node!r} is not in {envf.relative_to(root)} (known: {', '.join(sorted(nodes))}); add it there first")
-    if not (nodes[a.node] or {}).get("templates"): die(f"node {a.node!r} has no templates in {envf.relative_to(root)}")
+    for opt in ("node", "cp_node", "worker_node"):
+        v = getattr(a, opt)
+        if not v: continue
+        if v not in nodes: die(f"node {v!r} (--{opt.replace('_', '-')}) is not in {envf.relative_to(root)} (known: {', '.join(sorted(nodes))}); add it there first")
+        if not (nodes[v] or {}).get("templates"): die(f"node {v!r} has no templates in {envf.relative_to(root)}")
 
 # collect used addresses
 used = set(); ranges = []
@@ -193,6 +203,8 @@ else:
 vmid = lambda x: int(f"{str(x).split('.')[2]}{int(str(x).split('.')[3]):03d}")
 host = a.hello_host or f"hello-{n}.ellin.net"
 
+def role_fields(node, storage):
+    return ", ".join(([f"node: {node}"] if node else []) + ([f"storage: {storage}"] if storage else []))
 xr = f"""# Created by hack/new-talos-cluster.sh. Teardown: kubectl annotate taloscluster {n} platform.ellin.net/teardown=true,
 # wait for PHASE=TornDown, delete the object, then hack/new-talos-cluster.sh --remove {n}.
 apiVersion: platform.ellin.net/v1alpha1
@@ -201,7 +213,9 @@ metadata: {{name: {n}, namespace: default}}
 spec:
 """ + (f"  node: {a.node}\n" if a.node else "") + (f"  storage: {a.storage}\n" if a.storage else "") + f"""  network:
     controlPlaneIP: {cp}
-""" + (f"    workerIPs: [{', '.join(map(str, wips))}]\n" if wips else "") + f"  workers: {{count: {a.workers}}}\n"
+""" + (f"    workerIPs: [{', '.join(map(str, wips))}]\n" if wips else "") \
+  + (f"  controlPlane: {{{role_fields(a.cp_node, a.cp_storage)}}}\n" if (a.cp_node or a.cp_storage) else "") \
+  + f"  workers: {{{', '.join(['count: %d' % a.workers] + ([role_fields(a.worker_node, a.worker_storage)] if (a.worker_node or a.worker_storage) else []))}}}\n"
 
 metallb_opt = "" if a.workers else '\n        options:\n          metallb_ignore_exclude_lb: "true"   # 0 workers: the control plane must serve LB IPs; remove when workers are added'
 entry = f"""
@@ -223,8 +237,9 @@ entry = f"""
         options:
           hello_host: {host}
 """
-rows = [f"| {cp} | {vmid(cp)} | {n}-cp-1 | {a.node or "pve"} | PENDING | Not Terraform: Crossplane `TalosCluster` {n} control plane |"]
-rows += [f"| {w} | {vmid(w)} | {n}-w-{i+1} | {a.node or "pve"} | PENDING | Not Terraform: Crossplane `TalosCluster` {n} worker |" for i, w in enumerate(wips)]
+cp_pve = a.cp_node or a.node or "pve"; w_pve = a.worker_node or a.node or "pve"
+rows = [f"| {cp} | {vmid(cp)} | {n}-cp-1 | {cp_pve} | PENDING | Not Terraform: Crossplane `TalosCluster` {n} control plane |"]
+rows += [f"| {w} | {vmid(w)} | {n}-w-{i+1} | {w_pve} | PENDING | Not Terraform: Crossplane `TalosCluster` {n} worker |" for i, w in enumerate(wips)]
 lbrow = f"| {lb[0]} – {lb[1]} | {n} | PENDING | Crossplane-built cluster |"
 
 print(f"cluster {n}: CP {cp} (VM {vmid(cp)}), workers {[str(w) for w in wips]}, MetalLB {lb[0]}-{lb[1]}, host {host}")
