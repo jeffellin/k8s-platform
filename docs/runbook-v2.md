@@ -29,6 +29,10 @@ How to read it: find your task, check "Before you start", then follow the path t
      workerIPs: [192.168.10.64, 192.168.10.65, 192.168.10.66]
    workers: {count: 3}
    ```
+   To put a new worker on a particular Proxmox node, add `placement` too. Entry 1 is `-w-1`; use `{}` for workers that keep the default, and do not change the entries of existing workers:
+   ```yaml
+   workers: {count: 3, placement: [{}, {}, {node: pve2}]}
+   ```
 2. Merge. Kick Flux (manager).
 3. Watch the cluster build the new workers (manager kubeconfig):
    ```bash
@@ -87,7 +91,7 @@ Pods already running are not moved to the new workers; they spread when they are
    hack/scale-down-check.sh <name> <workers-to-keep> --edit
    git diff apps/talos-clusters/<name>.yaml
    ```
-   It removes the last IPs from `network.workerIPs` and lowers `workers.count` to match.
+   It removes the last IPs from `network.workerIPs`, lowers `workers.count` to match, and trims `workers.placement` if the cluster has one.
 2. Merge. Kick Flux (manager).
 3. Watch (manager kubeconfig). The phase is `ScalingDown`; it ends in `Ready` after the platform re-applies:
    ```bash

@@ -14,6 +14,8 @@ data:
     tokenSecretRef: {namespace: talos-automation, name: proxmox-token}   # keys PVE_ENDPOINT, PVE_TOKEN_ID, PVE_TOKEN_SECRET
     insecureTLS: true            # self-signed certificate
     defaultNode: pve
+    templateNode: pve            # node that owns every template (the clone script's TEMPLATE_NODE default)
+    sharedStorages: [truenas-fast-storage]   # VM disk storages that can be cloned to another node; checked for workers.placement
     nodes:
       pve:
         storage: local-lvm
