@@ -180,3 +180,37 @@ for label,x in (('cp only',xr('v1.14.5')),('with a worker, spec.storage',(lambda
     ob={k:done() for k in ['vm-demo1-cp-1-r5','vm-demo1-w-1-r5']}
     o_,_e=render_obs('old',x,ob); n_,_e2=render_obs('new',x,ob)
     check('P9 '+label+': Objects identical to BASE_REF',bool(o_ and n_) and jobs(o_)==jobs(n_),(_e or _e2 or ''))
+
+# ---- #108 per-worker placement ----
+def pxr(n=3, placement=None, **kw):
+    x=xr(kw.pop('version','v1.14.5')); x['spec'].pop('storage',None)
+    x['spec']['network']['workerIPs']=['192.168.10.%d'%(58+i) for i in range(n)]
+    x['spec']['workers']={'count':n,**kw.pop('w',{})}
+    if placement is not None: x['spec']['workers']['placement']=placement
+    x['spec'].update(kw); return x
+def workers(x):
+    d,e=render('new',x,vms_ready=False)
+    if d is None: return None,e
+    return [clone_env(d,'vm-demo1-w-%d-r5'%(i+1)) for i in range(x['spec']['workers']['count'])],''
+def where(w): return [(v['TARGET_NODE'],v['STORAGE'],v['TEMPLATE_ID']) for v in w or []]
+L=('pve','local-lvm','9100'); N=('pve2','truenas-fast-storage','9102')
+w,e=workers(pxr(placement=[{}, {'node':'pve2'}]))
+check('W1 only w-2 placed on pve2; {} and missing entries use the default', where(w)==[L,N,L], e or str(where(w)))
+w,e=workers(pxr(node='pve2',placement=[{'node':'pve'}]))
+check('W2 unplaced workers follow spec.node', where(w)==[L,N,N], e or str(where(w)))
+w,e=workers(pxr(n=2,w={'node':'pve2'},placement=[{},{'node':'pve'}]))
+check('W3 entry beats workers.node', where(w)==[N,L], e or str(where(w)))
+w,e=workers(pxr(n=2,placement=[{'storage':'truenas-fast-storage'}]))
+check('W4 storage-only entry keeps the node', where(w)==[('pve','truenas-fast-storage','9100'),L], e or str(where(w)))
+w,e=workers(pxr(n=2,storage='local-lvm',placement=[{},{'node':'pve2','storage':'truenas-fast-storage'}]))
+check('W5 entry storage beats spec.storage', where(w)==[L,N], e or str(where(w)))
+_,e=workers(pxr(n=2,storage='local-lvm',placement=[{},{'node':'pve2'}]))
+check('W6 inherited local storage on pve2 fails and names the worker', 'demo1-w-2: storage local-lvm is not shared' in e, e[:200])
+_,e=workers(pxr(n=2,placement=[{},{'node':'nope'}]))
+check('W7 unknown node names the worker', 'demo1-w-2: node nope is not in the EnvironmentConfig' in e, e[:200])
+_,e=workers(pxr(n=2,version='v1.14.6',placement=[{},{'node':'pve2'}]))
+check('W8 missing template names the worker', 'on node pve2 (demo1-w-2)' in e, e[:200])
+w,e=workers(pxr(n=1,version='v1.14.6',w={'node':'pve2'},placement=[{'node':'pve'}]))
+check('W9 role node without a template is fine when every worker is placed elsewhere', where(w)==[('pve','local-lvm','9101')], e or str(where(w)))
+a_,e=render('new',pxr(n=2),vms_ready=False); b_,e2=render('new',pxr(n=3,placement=[{},{},{'node':'pve2'}]),vms_ready=False)
+check('W10 scale-up with a placed new worker leaves existing Jobs unchanged', bool(a_ and b_) and all(jobs(a_)[k]==jobs(b_)[k] for k in jobs(a_)), e or e2 or '')

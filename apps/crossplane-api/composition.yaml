@@ -44,7 +44,7 @@ spec:
                  should RUN: changing it must not change these Jobs (pod templates are immutable); the upgrade moves the nodes (backlog F2). */ -}}
           {{- $createdVersion := dig "status" "createdTalosVersion" $xr.spec.talosVersion $xr -}}
           {{- /* F31: placement per role. node = <role>.node, else spec.node, else the EnvironmentConfig defaultNode; storage = <role>.storage, else spec.storage,
-                 else that node's storage. The template follows the node and the created version. Same values for every VM of a role (no per-VM placement). */ -}}
+                 else that node's storage. The template follows the node and the created version. All VMs of a role share these values, except workers with a workers.placement entry (below). */ -}}
           {{- $roleSpecs := dict "controlPlane" ($xr.spec.controlPlane | default dict) "workers" ($xr.spec.workers | default dict) -}}
           {{- $place := dict -}}
           {{- range $role, $rs := $roleSpecs -}}
@@ -63,8 +63,22 @@ spec:
           {{- $nodes := list -}}
           {{- $cp := dict "name" (printf "%s-cp-1" $name) "ip" $xr.spec.network.controlPlaneIP "spec" $xr.spec.controlPlane "pl" $cpPl -}}
           {{- $nodes = append $nodes $cp -}}
+          {{- /* #108: workers.placement[i] overrides node and/or storage for worker i+1; an empty or missing entry keeps the role's values.
+                 Node: entry, workers.node, spec.node, defaultNode. Storage: entry, workers.storage, spec.storage, that node's storage. */ -}}
+          {{- $placement := dig "placement" list $roleSpecs.workers -}}
           {{- range $i, $ip := $xr.spec.network.workerIPs -}}
-          {{- $nodes = append $nodes (dict "name" (printf "%s-w-%d" $name (add $i 1)) "ip" $ip "spec" $xr.spec.workers "pl" $place.workers) -}}
+          {{- $wname := printf "%s-w-%d" $name (add $i 1) -}}
+          {{- $pl := $place.workers -}}
+          {{- $entry := dict -}}
+          {{- if lt $i (len $placement) }}{{ $entry = index $placement $i | default dict }}{{ end -}}
+          {{- if or $entry.node $entry.storage -}}
+          {{- $wnode := $entry.node | default $pl.node -}}
+          {{- $wcfg := index $px.nodes $wnode -}}
+          {{- if not $wcfg }}{{ fail (printf "%s: node %s is not in the EnvironmentConfig (known: %s)" $wname $wnode (join ", " (keys $px.nodes | sortAlpha))) }}{{ end -}}
+          {{- $wstorage := $entry.storage | default $roleSpecs.workers.storage | default $xr.spec.storage | default $wcfg.storage -}}
+          {{- $pl = dict "node" $wnode "cfg" $wcfg "tmpl" (index $wcfg.templates $createdVersion) "storage" $wstorage "ciStorage" ($xr.spec.cloudInitStorage | default $wcfg.cloudInitStorage | default (dig "vm" "cloudInitStorage" "" $env) | default "") "placed" true -}}
+          {{- end -}}
+          {{- $nodes = append $nodes (dict "name" $wname "ip" $ip "spec" $xr.spec.workers "pl" $pl) -}}
           {{- end -}}
           {{- if $teardown }}
           {{- $dobs := (index ($.observed.resources | default dict) (printf "teardown-%s-%s" $name $rev)) | default dict -}}
@@ -136,8 +150,11 @@ spec:
           status:
             phase: {{ if $tdone }}TornDown{{ else }}TearingDown{{ end }}
           {{- else }}
-          {{- range $role, $pl := $place }}
-          {{- if and (not $pl.tmpl) (or (eq $role "controlPlane") (gt (len ($xr.spec.network.workerIPs | default list)) 0)) }}{{ fail (printf "no Proxmox template for talosVersion %s on node %s (%s): build it (hack/build-talos-template.sh) and add it to the EnvironmentConfig" $createdVersion $pl.node $role) }}{{ end }}
+          {{- /* Checked per VM. The shared-storage rule applies only to placed workers, so no existing cluster can start failing on it. */ -}}
+          {{- range $i, $n := $nodes }}
+          {{- $who := ternary "controlPlane" (ternary $n.name "workers" (hasKey $n.pl "placed")) (eq $i 0) }}
+          {{- if not $n.pl.tmpl }}{{ fail (printf "no Proxmox template for talosVersion %s on node %s (%s): build it (hack/build-talos-template.sh) and add it to the EnvironmentConfig" $createdVersion $n.pl.node $who) }}{{ end }}
+          {{- if and $n.pl.placed (ne $n.pl.node $px.templateNode) (not (has $n.pl.storage $px.sharedStorages)) }}{{ fail (printf "%s: storage %s is not shared, so it cannot be cloned to node %s (templates are on %s). Shared storages: %s" $who $n.pl.storage $n.pl.node $px.templateNode (join ", " $px.sharedStorages)) }}{{ end }}
           {{- end }}
           {{- $ready := 0 -}}
           {{- /* F1 scale-down. A worker the XR no longer lists is still present in the OBSERVED resources (its vm-<name>-w-N Object), which is
