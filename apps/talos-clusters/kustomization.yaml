@@ -4,3 +4,4 @@ kind: Kustomization
 resources:
 - mcp-demos.yaml
 - mixeddisk.yaml
+- placement-test.yaml

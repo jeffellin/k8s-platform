@@ -1,0 +1,10 @@
+# Created by hack/new-talos-cluster.sh. Teardown: kubectl annotate taloscluster placement-test platform.ellin.net/teardown=true,
+# wait for PHASE=TornDown, delete the object, then hack/new-talos-cluster.sh --remove placement-test.
+apiVersion: platform.ellin.net/v1alpha1
+kind: TalosCluster
+metadata: {name: placement-test, namespace: default}
+spec:
+  network:
+    controlPlaneIP: 192.168.10.64
+    workerIPs: [192.168.10.68, 192.168.10.70]
+  workers: {count: 2, placement: [{}, {node: pve2}]}
