@@ -2,6 +2,8 @@
 # Per-cluster options (clusters.yaml, app `teleport`, `options:`):
 #   teleport_host     REQUIRED. Teleport cluster name and public address, e.g. tk710.ellin.net. DNS (host and *.host) comes from external-dns
 #                     via the Service annotation below. The name is baked into the cluster: changing it later is not supported.
+#   teleport_enterprise  "true" runs the Enterprise image and needs the Secret `license` (key license.pem) in the teleport-cluster namespace,
+#                     created by hand, not in Git (default "false"). Create the Secret BEFORE setting this, or the pods cannot start.
 #   teleport_issuer   cert-manager ClusterIssuer for the proxy certificate (default letsencrypt-prod; the Teleport proxy rejects the
 #                     untrusted staging CA at startup, so staging does not work here).
 # Release name and namespace are `teleport-cluster`, the same as the install guide, so Flux can adopt a release installed by hand.
@@ -33,6 +35,7 @@ spec:
   values:
     clusterName: ${teleport_host}
     proxyListenerMode: multiplex
+    enterprise: ${teleport_enterprise:-false}
     highAvailability:
       certManager:
         enabled: true

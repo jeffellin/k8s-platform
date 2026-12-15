@@ -132,3 +132,4 @@ clusters:
       - name: teleport
         options:
           teleport_host: tk710.ellin.net
+          teleport_enterprise: "true"

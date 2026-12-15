@@ -88,6 +88,7 @@ spec:
       zone_id: ZM4W2IR7IZJ3M
       external_dns_txt_id: teleport-homelab
       teleport_host: tk710.ellin.net
+      teleport_enterprise: 'true'
   resourcesTemplate: |
     apiVersion: kustomize.toolkit.fluxcd.io/v1
     kind: Kustomization
