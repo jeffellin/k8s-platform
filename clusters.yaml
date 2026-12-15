@@ -118,6 +118,9 @@ clusters:
       - name: metallb-config
         options:
           metal_lb_address_pool: 192.168.11.45-192.168.11.54
+      - name: longhorn
+        options:
+          longhorn_replicas: "2"   # 2 workers
       - name: metrics-server
       - name: contour
       - name: cert-manager
