@@ -5,3 +5,4 @@ resources:
 - mcp-demos.yaml
 - mixeddisk.yaml
 - placement-test.yaml
+- teleport-homelab.yaml
