@@ -1,0 +1,2 @@
+namespace: teleport-cluster
+dependsOn: [cluster-issuers, longhorn]   # TLS comes from a cert-manager ClusterIssuer; the auth PVC needs the default StorageClass

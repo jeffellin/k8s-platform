@@ -129,3 +129,6 @@ clusters:
       - name: hello-nginx
         options:
           hello_host: hello-teleport-homelab.ellin.net
+      - name: teleport
+        options:
+          teleport_host: tk710.ellin.net

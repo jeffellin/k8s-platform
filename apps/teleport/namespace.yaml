@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: teleport-cluster
+  labels:
+    # The chart's pods do not meet `restricted`; `baseline` is what the Teleport install guide asks for.
+    pod-security.kubernetes.io/enforce: baseline
