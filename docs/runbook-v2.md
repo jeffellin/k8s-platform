@@ -145,6 +145,50 @@ To retry, delete the Job on the manager: `kubectl -n talos-automation delete job
 
 Only if the Job is disabled (`LONGHORN=0`). Order matters: lower each volume's `spec.numberOfReplicas` to the workers you keep, wait until `healthy`, then patch the worker's Longhorn node with `{"spec":{"allowScheduling":false,"evictionRequested":true}}`, wait until `kubectl -n longhorn-system get replicas.longhorn.io -o wide` shows nothing on it, and only then merge the scale-down. Afterwards delete a lingering `nodes.longhorn.io <worker>`. The reference runbook has the same steps with more detail.
 
+## Task: I want to upgrade Talos (new template, then a cluster upgrade)
+**Use when:** a new Talos version is out (for example `v1.14.8`) and you want new clusters to use it, or you want an existing cluster to run it. Reference: "Upgrade Talos" and "Proxmox templates" in `docs/talos-cluster-runbook.md`.
+
+### Before you start
+- Upgrades go **one minor version at a time** and **never down**. The Job refuses anything else (exit 3).
+- A single control plane **loses the Kubernetes API for a few minutes** while it reboots.
+- No etcd snapshot is taken for you. If the cluster matters, take one first: `talosctl -e <cp> -n <cp> etcd snapshot <file>`.
+- Pick free template IDs (never reuse one; a template is never edited): `ssh root@pve 'qm status 9103; qm status 9104'` must say `does not exist`. The runbook's "Proxmox templates" table lists the used IDs.
+- Check the image exists for the schematic: `curl -sIL -o /dev/null -w '%{http_code}\n' https://factory.talos.dev/image/<schematic>/<version>/nocloud-amd64.raw.xz` prints `200`.
+
+### Steps (every cluster)
+1. **Build the template on `pve`** from this machine (`pi1`); nothing needs cloning onto `pve`. The script runs there through SSH, and the image is downloaded on `pve`. Add `--dry-run` to the end first to see the plan:
+   ```bash
+   ssh root@pve 'bash -s -- v1.14.8 9103 --storage local-lvm --bridge vmbr1' < hack/build-talos-template.sh
+   ```
+   It must print `ready on pve`. Every template is owned by `pve` (`templateNode`), so build it there. `--bridge vmbr1` matters: the script's default is `vmbr0`.
+2. **Build the NAS template** (for `pve2` and for workers on `truenas-fast-storage`) as a full copy of the one you just built. **Not tested** for this version; compare `qm config 9102` first, because a cloud-init drive cannot live on the NAS storage:
+   ```bash
+   ssh root@pve 'qm clone 9103 9104 --full --storage truenas-fast-storage --name talos-v1.14.8-truenas-fast && qm template 9104'
+   ```
+   It takes several minutes (a 64 GiB copy over iSCSI).
+3. **Check both**: `ssh root@pve 'qm config 9103; qm config 9104'` shows `template: 1`, and `scsi0` on the storage you meant (9103 on `local-lvm`, 9104 on `truenas-fast-storage`). Otherwise the clone falls back to a full clone.
+4. **Register them.** In `apps/crossplane-environment/environmentconfig.yaml` add `v1.14.8: 9103` under `nodes.pve.templates` and `v1.14.8: 9104` under `nodes.pve2.templates`; add the two rows to the "Proxmox templates" table in `docs/talos-cluster-runbook.md`. Optionally change `talos.version` (the default for new clusters). Merge, then Kick Flux.
+5. **Upgrade a cluster** (only if you want an existing one on the new version): set `talosVersion: v1.14.8` in `apps/talos-clusters/<name>.yaml`. Merge, Kick Flux. The Job `upgrade-<name>-<version-with-dashes>` upgrades one node at a time, control plane first, and the XR shows `Upgrading`, then `Ready`.
+6. **Watch it** (manager kubeconfig): `kubectl get taloscluster <name> -w`, and `kubectl -n talos-automation logs -f job/upgrade-<name>-v1-14-8`.
+7. **Check the result** (cluster's own kubeconfig, or `talosctl`): `talosctl -e <cp> -n <node> version` for every node.
+
+Registering the template (steps 1 to 4) does not touch any running cluster. Only step 5 does. Workers added later are cloned from the template of the version the cluster was **created** with, then upgraded by the Job.
+
+### If the cluster runs Longhorn, also do this
+Nothing extra for the template. For step 5, upgrade when no volume is rebuilding (all volumes `healthy`): `kubectl -n longhorn-system get volumes.longhorn.io` on the cluster's kubeconfig. The Job waits for pods after each node, but it does not know about Longhorn replicas. **Not tested** with Longhorn.
+
+### If it goes wrong
+| You see | It means | Do |
+|---|---|---|
+| `qm status` says the ID exists | The ID is taken | Pick the next free ID; never reuse one |
+| Build prints `ready on` another host | It ran on the wrong node | Delete that VM, run it on `pve` |
+| `no Proxmox template ... on node <n>` when rendering | The version has no entry for that node | Add it in the EnvironmentConfig (step 4) |
+| Clone Job log says `note: ... falling back to full` | The template's disk is not on the role's storage | Check `scsi0` of the template (step 3) |
+| XR `UpgradeFailed`, Job exit 3 | Downgrade, more than one minor, image missing, or etcd unhealthy | Read the Job log, fix, delete the Job (not the Object) to retry |
+| Exit 5 | A node did not come back healthy; later nodes are untouched | `talosctl -e <cp> -n <node> health`, fix, delete the Job |
+
+If the automation image's `talosctl` is older than the new minor version, rebuild the image (`TALOS_VERSION` in `image/Dockerfile`).
+
 ## Kick Flux
 
 Flux on the manager checks `main` about every 10 minutes. To apply a merged change now (manager kubeconfig):

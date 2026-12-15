@@ -92,6 +92,8 @@ Name: `talos-<version>-<storage>`; the EnvironmentConfig (`apps/crossplane-envir
 | 9100 | `talos-v1.14.5-local-lvm` | v1.14.5 | `pve` | `local-lvm` | `pve` clusters on local-lvm |
 | 9101 | `talos-v1.14.6-local-lvm` | v1.14.6 | `pve` | `local-lvm` | `pve` clusters on local-lvm |
 | 9102 | `talos-v1.14.5-truenas-fast` | v1.14.5 | `pve` | `truenas-fast-storage` (shared) | clusters on the NAS, on any node (`--target`); linked clones |
+| 9103 | `talos-v1.14.8` | v1.14.8 | `pve` | `local-lvm` | `pve` clusters on local-lvm |
+| 9104 | `talos-v1.14.8-truenas-fast` | v1.14.8 | `pve` | `truenas-fast-storage` (shared) | clusters on the NAS, on any node; full clone of 9103 |
 
 Keep a template while any VM cloned from it exists (linked clones, see "Linked or full clone" in the Creating section). A new Talos version needs a new template on each storage you want linked clones on; otherwise the clone Job falls back to a full copy. Update this table when you add or remove one.
 

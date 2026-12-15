@@ -21,12 +21,14 @@ data:
         storage: local-lvm
         bridge: vmbr1
         templates:
+          v1.14.8: 9103
           v1.14.6: 9101
           v1.14.5: 9100
       pve2:
         storage: truenas-fast-storage   # must be shared: Proxmox rejects a cross-node clone (template is owned by pve) onto local-lvm
         bridge: vmbr1                   # verified: vmbr1 on pve2 has the VLAN 10 uplink (nic0.10)
         templates:
+          v1.14.8: 9104          # full clone of 9103 on shared storage (owned by node pve)
           v1.14.5: 9102          # full clone of 9100 on shared storage (owned by node pve; TEMPLATE_NODE defaults to pve)
   network:
     prefix: 22                   # VLAN 10 = 192.168.8.0/22 (native on vmbr1, no VLAN tag)
