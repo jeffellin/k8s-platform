@@ -22,6 +22,14 @@ spec:
       zone_id: ZM4W2IR7IZJ3M
       external_dns_txt_id: teleport-homelab
       metal_lb_address_pool: 192.168.11.45-192.168.11.54
+  - name: longhorn
+    dependsOn: []
+    vars:
+      cert_email: jeff@ellin.net
+      aws_region: us-east-1
+      zone_id: ZM4W2IR7IZJ3M
+      external_dns_txt_id: teleport-homelab
+      longhorn_replicas: '2'
   - name: metrics-server
     dependsOn: []
     vars:
