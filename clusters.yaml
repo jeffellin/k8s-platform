@@ -53,6 +53,7 @@ clusters:
       - name: crossplane-environment      # EnvironmentConfig `homelab` (Proxmox settings for TalosCluster)
       - name: crossplane-api               # TalosCluster XRD + composition
       - name: talos-clusters               # TalosCluster XRs (apps/talos-clusters/*.yaml, managed by hack/new-talos-cluster.sh)
+      - name: dns-entries                  # ExternalName Services: external-dns publishes them to Route53 (moved from ellin-gitops homelab-1/post-config)
   mcp-demos:                              # Crossplane-built Talos cluster (XR apps/talos-clusters/mcp-demos.yaml): CP 192.168.10.63, 0 worker(s)
     secrets: manager
     vars:
