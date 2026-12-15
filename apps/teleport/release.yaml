@@ -1,0 +1,43 @@
+# Teleport (self-hosted, Helm, https://goteleport.com/docs/installation/self-hosted/helm-deployments/kubernetes-cluster/).
+# Per-cluster options (clusters.yaml, app `teleport`, `options:`):
+#   teleport_host     REQUIRED. Teleport cluster name and public address, e.g. tk710.ellin.net. DNS (host and *.host) comes from external-dns
+#                     via the Service annotation below. The name is baked into the cluster: changing it later is not supported.
+#   teleport_issuer   cert-manager ClusterIssuer for the proxy certificate (default letsencrypt-prod; the Teleport proxy rejects the
+#                     untrusted staging CA at startup, so staging does not work here).
+# Release name and namespace are `teleport-cluster`, the same as the install guide, so Flux can adopt a release installed by hand.
+# Upgrades: Teleport supports one major version at a time; bump `version` by hand for a major, patch bumps are safe. The chart upgrades auth
+# first (the proxies wait in an init container). Auth is one replica on a ReadWriteOnce PVC (Longhorn), so logins fail for a short while.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata: {name: teleport, namespace: teleport-cluster}
+spec:
+  interval: 1h
+  url: https://charts.releases.teleport.dev
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata: {name: teleport-cluster, namespace: teleport-cluster}
+spec:
+  interval: 30m
+  install:
+    timeout: 15m
+    remediation: {retries: -1}
+  upgrade:
+    timeout: 15m
+    remediation: {retries: 3}
+  chart:
+    spec:
+      chart: teleport-cluster
+      version: 19.0.3          # exact pin; do not use a range, a major must be a deliberate step
+      sourceRef: {kind: HelmRepository, name: teleport}
+  values:
+    clusterName: ${teleport_host}
+    proxyListenerMode: multiplex
+    highAvailability:
+      certManager:
+        enabled: true
+        issuerName: ${teleport_issuer:-letsencrypt-prod}
+        issuerKind: ClusterIssuer
+    annotations:
+      service:
+        external-dns.kubernetes.io/hostname: ${teleport_host},*.${teleport_host}
