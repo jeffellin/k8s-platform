@@ -1,4 +1,4 @@
-# 10     external-dns.alpha.kubernetes.io/target: 71.191.237.229
+# 10     external-dns.kubernetes.io/target: 71.191.237.229
 #
 #
 #
@@ -9,7 +9,7 @@ metadata:
   name: keycloak-external-service
   namespace: default
   annotations:
-    external-dns.alpha.kubernetes.io/hostname: keycloak.ellin.net
+    external-dns.kubernetes.io/hostname: keycloak.ellin.net
 spec:
   type: ExternalName
   externalName: 192.168.10.53
@@ -21,7 +21,7 @@ metadata:
   name: truenas-external-service
   namespace: default
   annotations:
-    external-dns.alpha.kubernetes.io/hostname: truenas.ellin.net
+    external-dns.kubernetes.io/hostname: truenas.ellin.net
 spec:
   type: ExternalName
   externalName: 192.168.1.109
@@ -32,7 +32,7 @@ metadata:
   namespace: default
   name: dummy-external-service
   annotations:
-    external-dns.alpha.kubernetes.io/hostname: minio.ellin.net
+    external-dns.kubernetes.io/hostname: minio.ellin.net
 spec:
   type: ExternalName
   externalName: 192.168.1.215
@@ -43,7 +43,7 @@ metadata:
   name: s3-external-service
   namespace: default
   annotations:
-    external-dns.alpha.kubernetes.io/hostname: s3.ellin.net
+    external-dns.kubernetes.io/hostname: s3.ellin.net
 spec:
   type: ExternalName
   externalName: 192.168.1.215
@@ -54,7 +54,7 @@ metadata:
   name: dashboard-external-service
   namespace: default
   annotations:
-    external-dns.alpha.kubernetes.io/hostname: dashboard.ellin.net
+    external-dns.kubernetes.io/hostname: dashboard.ellin.net
 spec:
   type: ExternalName
   externalName: 192.168.1.208
@@ -65,7 +65,7 @@ metadata:
   name: pve-external-service
   namespace: default
   annotations:
-    external-dns.alpha.kubernetes.io/hostname: pve.ellin.net
+    external-dns.kubernetes.io/hostname: pve.ellin.net
 spec:
   type: ExternalName
   externalName: 192.168.1.52
@@ -77,7 +77,7 @@ metadata:
   name: dash-external-service
   namespace: default
   annotations:
-    external-dns.alpha.kubernetes.io/hostname: dash.ellin.net
+    external-dns.kubernetes.io/hostname: dash.ellin.net
 spec:
   type: ExternalName
   externalName: 192.168.10.53
