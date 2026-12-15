@@ -8,6 +8,8 @@
 #   kctx -            switch back to the previous cluster
 #   kctx -c           show the current cluster
 #   kctx -l           list clusters (local kubeconfigs, marking the current one)
+#   kctx --fetch      fetch the kubeconfig of every TalosCluster on the manager that is not local yet, then pick (clusters
+#                     created since the last fetch are otherwise missing from the list; existing local files are kept)
 #   kctx -u           unset KUBECONFIG and TALOSCONFIG (back to ~/.kube/config)
 #
 # Also sets $TALOSCONFIG to _talos/<name>/talosconfig when it exists (so `talosctl health` etc. target the selected
@@ -76,6 +78,25 @@ _kctx_use() {
   fi
 }
 
+# Fetch the kubeconfig (and, best effort, the talosconfig) of every TalosCluster on the manager that has no local kubeconfig.
+# A cluster that is still being built has no Secret yet: it is reported as skipped, run --fetch again once it is Ready.
+_kctx_fetch() {
+  local mgr="${MANAGER_KUBECONFIG:-$KCTX_DIR/lab-manager/kubeconfig}" names n got=0 skipped="" have=0
+  [ -f "$mgr" ] || { echo "kctx: manager kubeconfig not found: $mgr (set MANAGER_KUBECONFIG)" >&2; return 1; }
+  names="$(kubectl --kubeconfig "$mgr" get taloscluster -A -o jsonpath='{range .items[*]}{.metadata.name}{"\n"}{end}')" \
+    || { echo "kctx: could not list TalosClusters on the manager" >&2; return 1; }
+  for n in $names; do
+    if [ -f "$KCTX_DIR/$n/kubeconfig" ]; then have=$((have+1)); continue; fi
+    if "$_KCTX_ROOT/hack/get-kubeconfig.sh" "$n" --manager-kubeconfig "$mgr" >/dev/null 2>&1; then
+      echo "kctx: fetched $n"; got=$((got+1))
+      "$_KCTX_ROOT/hack/get-kubeconfig.sh" "$n" --talosconfig --manager-kubeconfig "$mgr" >/dev/null 2>&1 || true
+    else
+      skipped="$skipped $n"
+    fi
+  done
+  echo "kctx: $got fetched, $have already local${skipped:+, skipped (no kubeconfig Secret yet):$skipped}"
+}
+
 _kctx_pick() {
   local names cur choice
   names="$(_kctx_list)"
@@ -93,7 +114,8 @@ _kctx_pick() {
 kctx() {
   case "${1:-}" in
     "")        _kctx_pick ;;
-    -h|--help) sed -n '2,16p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' ;;
+    -h|--help) sed -n '2,18p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' ;;
+    --fetch)   [ $# -eq 1 ] || { echo "kctx: --fetch takes no arguments" >&2; return 2; }; _kctx_fetch && _kctx_pick ;;
     -l)        local c; c="$(_kctx_current 2>/dev/null || true)"; _kctx_list | while read -r n; do [ "$n" = "$c" ] && echo "* $n" || echo "  $n"; done ;;
     -c)        _kctx_current || { echo "kctx: KUBECONFIG is not set (using ~/.kube/config)" >&2; return 1; } ;;
     -u)        unset KUBECONFIG TALOSCONFIG; echo "kctx: KUBECONFIG and TALOSCONFIG unset" ;;
@@ -103,7 +125,7 @@ kctx() {
   esac
 }
 
-_kctx_complete() { COMPREPLY=( $(compgen -W "$(_kctx_list) -l -c -u -" -- "${COMP_WORDS[COMP_CWORD]}") ); }
+_kctx_complete() { COMPREPLY=( $(compgen -W "$(_kctx_list) -l -c -u --fetch -" -- "${COMP_WORDS[COMP_CWORD]}") ); }
 complete -F _kctx_complete kctx 2>/dev/null || true
 
 # Run directly (hack/kctx.sh ...) instead of sourced: a child process cannot set your shell's KUBECONFIG, so say so instead of silently doing nothing.

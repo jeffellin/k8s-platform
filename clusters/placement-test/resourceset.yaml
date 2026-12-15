@@ -12,7 +12,7 @@ spec:
       cert_email: jeff@ellin.net
       aws_region: us-east-1
       zone_id: ZM4W2IR7IZJ3M
-      external_dns_txt_id: test2
+      external_dns_txt_id: placement-test
   - name: metallb-config
     dependsOn:
     - name: metallb
@@ -20,15 +20,15 @@ spec:
       cert_email: jeff@ellin.net
       aws_region: us-east-1
       zone_id: ZM4W2IR7IZJ3M
-      external_dns_txt_id: test2
-      metal_lb_address_pool: 192.168.11.70-192.168.11.79
+      external_dns_txt_id: placement-test
+      metal_lb_address_pool: 192.168.11.15-192.168.11.24
   - name: metrics-server
     dependsOn: []
     vars:
       cert_email: jeff@ellin.net
       aws_region: us-east-1
       zone_id: ZM4W2IR7IZJ3M
-      external_dns_txt_id: test2
+      external_dns_txt_id: placement-test
   - name: contour
     dependsOn:
     - name: metallb-config
@@ -36,14 +36,14 @@ spec:
       cert_email: jeff@ellin.net
       aws_region: us-east-1
       zone_id: ZM4W2IR7IZJ3M
-      external_dns_txt_id: test2
+      external_dns_txt_id: placement-test
   - name: cert-manager
     dependsOn: []
     vars:
       cert_email: jeff@ellin.net
       aws_region: us-east-1
       zone_id: ZM4W2IR7IZJ3M
-      external_dns_txt_id: test2
+      external_dns_txt_id: placement-test
   - name: cluster-issuers
     dependsOn:
     - name: cert-manager
@@ -51,14 +51,14 @@ spec:
       cert_email: jeff@ellin.net
       aws_region: us-east-1
       zone_id: ZM4W2IR7IZJ3M
-      external_dns_txt_id: test2
+      external_dns_txt_id: placement-test
   - name: external-dns
     dependsOn: []
     vars:
       cert_email: jeff@ellin.net
       aws_region: us-east-1
       zone_id: ZM4W2IR7IZJ3M
-      external_dns_txt_id: test2
+      external_dns_txt_id: placement-test
   - name: hello-nginx
     dependsOn:
     - name: contour
@@ -68,8 +68,8 @@ spec:
       cert_email: jeff@ellin.net
       aws_region: us-east-1
       zone_id: ZM4W2IR7IZJ3M
-      external_dns_txt_id: test2
-      hello_host: hello-test2.ellin.net
+      external_dns_txt_id: placement-test
+      hello_host: hello-placement-test.ellin.net
   resourcesTemplate: |
     apiVersion: kustomize.toolkit.fluxcd.io/v1
     kind: Kustomization

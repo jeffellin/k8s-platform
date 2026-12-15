@@ -53,6 +53,7 @@ clusters:
       - name: crossplane-environment      # EnvironmentConfig `homelab` (Proxmox settings for TalosCluster)
       - name: crossplane-api               # TalosCluster XRD + composition
       - name: talos-clusters               # TalosCluster XRs (apps/talos-clusters/*.yaml, managed by hack/new-talos-cluster.sh)
+      - name: dns-entries                  # ExternalName Services: external-dns publishes them to Route53 (moved from ellin-gitops homelab-1/post-config)
   mcp-demos:                              # Crossplane-built Talos cluster (XR apps/talos-clusters/mcp-demos.yaml): CP 192.168.10.63, 0 worker(s)
     secrets: manager
     vars:
@@ -72,46 +73,6 @@ clusters:
       - name: hello-nginx
         options:
           hello_host: hello-mcp-demos.ellin.net
-  test2:                              # Crossplane-built Talos cluster (XR apps/talos-clusters/test2.yaml): CP 192.168.10.74, 1 worker(s)
-    secrets: manager
-    vars:
-      external_dns_txt_id: test2
-    apps:
-      - name: metallb
-      - name: metallb-config
-        options:
-          metal_lb_address_pool: 192.168.11.70-192.168.11.79
-      - name: metrics-server
-      - name: contour
-      - name: cert-manager
-      - name: cluster-issuers
-      - name: external-dns
-      - name: hello-nginx
-        options:
-          hello_host: hello-test2.ellin.net
-
-  longhorn-f1:                              # Crossplane-built Talos cluster (XR apps/talos-clusters/longhorn-f1.yaml): CP 192.168.10.57, 3 worker(s)
-    secrets: manager
-    vars:
-      external_dns_txt_id: longhorn-f1
-    apps:
-      - name: metallb
-      - name: metallb-config
-        options:
-          metal_lb_address_pool: 192.168.11.15-192.168.11.24
-      - name: metrics-server
-      - name: longhorn
-        options:
-          longhorn_replicas: "3"          # 3 workers: one replica per worker
-      - name: contour
-      - name: cert-manager
-      - name: cluster-issuers
-      - name: external-dns
-      - name: hello-nginx
-        options:
-          hello_host: hello-longhorn-f1.ellin.net
-      - name: longhorn-tester       # StatefulSet writing a sequence log to Longhorn volumes, to check data survives F1 scale-down
-
   mixeddisk:                              # Crossplane-built Talos cluster (XR apps/talos-clusters/mixeddisk.yaml): CP 192.168.10.65, 2 worker(s)
     secrets: manager
     vars:
@@ -129,3 +90,46 @@ clusters:
       - name: hello-nginx
         options:
           hello_host: hello-mixeddisk.ellin.net
+
+  placement-test:                              # Crossplane-built Talos cluster (XR apps/talos-clusters/placement-test.yaml): CP 192.168.10.64, 2 worker(s)
+    secrets: manager
+    vars:
+      external_dns_txt_id: placement-test
+    apps:
+      - name: metallb
+      - name: metallb-config
+        options:
+          metal_lb_address_pool: 192.168.11.15-192.168.11.24
+      - name: metrics-server
+      - name: contour
+      - name: cert-manager
+      - name: cluster-issuers
+      - name: external-dns
+      - name: hello-nginx
+        options:
+          hello_host: hello-placement-test.ellin.net
+
+  teleport-homelab:                              # Crossplane-built Talos cluster (XR apps/talos-clusters/teleport-homelab.yaml): CP 192.168.10.71, 2 worker(s)
+    secrets: manager
+    vars:
+      external_dns_txt_id: teleport-homelab
+    apps:
+      - name: metallb
+      - name: metallb-config
+        options:
+          metal_lb_address_pool: 192.168.11.45-192.168.11.54
+      - name: longhorn
+        options:
+          longhorn_replicas: "2"   # 2 workers
+      - name: metrics-server
+      - name: contour
+      - name: cert-manager
+      - name: cluster-issuers
+      - name: external-dns
+      - name: hello-nginx
+        options:
+          hello_host: hello-teleport-homelab.ellin.net
+      - name: teleport
+        options:
+          teleport_host: tk710.ellin.net
+          teleport_enterprise: "true"

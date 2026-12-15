@@ -1,0 +1,11 @@
+# Created by hack/new-talos-cluster.sh. Teardown: kubectl annotate taloscluster teleport-homelab platform.ellin.net/teardown=true,
+# wait for PHASE=TornDown, delete the object, then hack/new-talos-cluster.sh --remove teleport-homelab.
+apiVersion: platform.ellin.net/v1alpha1
+kind: TalosCluster
+metadata: {name: teleport-homelab, namespace: default}
+spec:
+  network:
+    controlPlaneIP: 192.168.10.71
+    workerIPs: [192.168.10.72, 192.168.10.73]
+  controlPlane: {node: pve, storage: local-lvm}
+  workers: {count: 2, storage: truenas-fast-storage, placement: [{node: pve}, {node: pve2}]}

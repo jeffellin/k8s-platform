@@ -12,7 +12,7 @@ spec:
       cert_email: jeff@ellin.net
       aws_region: us-east-1
       zone_id: ZM4W2IR7IZJ3M
-      external_dns_txt_id: longhorn-f1
+      external_dns_txt_id: teleport-homelab
   - name: metallb-config
     dependsOn:
     - name: metallb
@@ -20,23 +20,23 @@ spec:
       cert_email: jeff@ellin.net
       aws_region: us-east-1
       zone_id: ZM4W2IR7IZJ3M
-      external_dns_txt_id: longhorn-f1
-      metal_lb_address_pool: 192.168.11.15-192.168.11.24
-  - name: metrics-server
-    dependsOn: []
-    vars:
-      cert_email: jeff@ellin.net
-      aws_region: us-east-1
-      zone_id: ZM4W2IR7IZJ3M
-      external_dns_txt_id: longhorn-f1
+      external_dns_txt_id: teleport-homelab
+      metal_lb_address_pool: 192.168.11.45-192.168.11.54
   - name: longhorn
     dependsOn: []
     vars:
       cert_email: jeff@ellin.net
       aws_region: us-east-1
       zone_id: ZM4W2IR7IZJ3M
-      external_dns_txt_id: longhorn-f1
-      longhorn_replicas: '3'
+      external_dns_txt_id: teleport-homelab
+      longhorn_replicas: '2'
+  - name: metrics-server
+    dependsOn: []
+    vars:
+      cert_email: jeff@ellin.net
+      aws_region: us-east-1
+      zone_id: ZM4W2IR7IZJ3M
+      external_dns_txt_id: teleport-homelab
   - name: contour
     dependsOn:
     - name: metallb-config
@@ -44,14 +44,14 @@ spec:
       cert_email: jeff@ellin.net
       aws_region: us-east-1
       zone_id: ZM4W2IR7IZJ3M
-      external_dns_txt_id: longhorn-f1
+      external_dns_txt_id: teleport-homelab
   - name: cert-manager
     dependsOn: []
     vars:
       cert_email: jeff@ellin.net
       aws_region: us-east-1
       zone_id: ZM4W2IR7IZJ3M
-      external_dns_txt_id: longhorn-f1
+      external_dns_txt_id: teleport-homelab
   - name: cluster-issuers
     dependsOn:
     - name: cert-manager
@@ -59,14 +59,14 @@ spec:
       cert_email: jeff@ellin.net
       aws_region: us-east-1
       zone_id: ZM4W2IR7IZJ3M
-      external_dns_txt_id: longhorn-f1
+      external_dns_txt_id: teleport-homelab
   - name: external-dns
     dependsOn: []
     vars:
       cert_email: jeff@ellin.net
       aws_region: us-east-1
       zone_id: ZM4W2IR7IZJ3M
-      external_dns_txt_id: longhorn-f1
+      external_dns_txt_id: teleport-homelab
   - name: hello-nginx
     dependsOn:
     - name: contour
@@ -76,16 +76,19 @@ spec:
       cert_email: jeff@ellin.net
       aws_region: us-east-1
       zone_id: ZM4W2IR7IZJ3M
-      external_dns_txt_id: longhorn-f1
-      hello_host: hello-longhorn-f1.ellin.net
-  - name: longhorn-tester
+      external_dns_txt_id: teleport-homelab
+      hello_host: hello-teleport-homelab.ellin.net
+  - name: teleport
     dependsOn:
+    - name: cluster-issuers
     - name: longhorn
     vars:
       cert_email: jeff@ellin.net
       aws_region: us-east-1
       zone_id: ZM4W2IR7IZJ3M
-      external_dns_txt_id: longhorn-f1
+      external_dns_txt_id: teleport-homelab
+      teleport_host: tk710.ellin.net
+      teleport_enterprise: 'true'
   resourcesTemplate: |
     apiVersion: kustomize.toolkit.fluxcd.io/v1
     kind: Kustomization

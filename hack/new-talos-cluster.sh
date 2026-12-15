@@ -5,7 +5,8 @@
 #
 #   hack/new-talos-cluster.sh <name> [--workers N] [--cp-ip IP] [--worker-ips IP,IP] [--lb-range A-B]
 #                             [--hello-host HOST] [--node NODE] [--storage ID]
-#                             [--cp-node NODE] [--cp-storage ID] [--worker-node NODE] [--worker-storage ID] [--alloc-doc PATH] [--write-alloc]
+#                             [--cp-node NODE] [--cp-storage ID] [--worker-node NODE] [--worker-storage ID]
+#                             [--worker-placement N=NODE[:STORAGE],...] [--alloc-doc PATH] [--write-alloc]
 #                             [--ipam-url URL] [--ipam-network NAME]
 #                             [--no-ipam] [--no-reserve] [--dry-run]
 #   hack/new-talos-cluster.sh --teardown <name>   # step 1 of delete: puts the teardown annotation in apps/talos-clusters/<name>.yaml (F12)
@@ -36,6 +37,7 @@ ap.add_argument("--cp-node", help="Proxmox node for the control plane (default: 
 ap.add_argument("--cp-storage", help="Proxmox storage ID for the control plane disks (default: --storage, then its node's storage)")
 ap.add_argument("--worker-node", help="Proxmox node for the workers (default: --node, then the EnvironmentConfig defaultNode)")
 ap.add_argument("--worker-storage", help="Proxmox storage ID for the worker disks (default: --storage, then its node's storage)")
+ap.add_argument("--worker-placement", metavar="N=NODE[:STORAGE],...", help="place single workers, e.g. 2=pve2 or 2=pve2:truenas-fast-storage (N is the number in <name>-w-N); the others follow --worker-node, then --node")
 ap.add_argument("--ipam", action=argparse.BooleanOptionalAction, default=True, help="take free IPs from ip-manager (default on; URL https://ip.ellin.net, or --ipam-url / $IPAM_URL); --no-ipam uses the (outdated) allocation doc. --write-alloc/--alloc-doc imply --no-ipam")
 ap.add_argument("--ipam-url", default=os.environ.get("IPAM_URL") or "https://ip.ellin.net", help="ip-manager base URL")
 ap.add_argument("--ipam-network", default="vlan10", help="ip-manager network name (default vlan10)")
@@ -160,17 +162,31 @@ if a.workers < 0: die("--workers must be >= 0")
 for opt in ("storage", "cp_storage", "worker_storage"):
     if getattr(a, opt) and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}", getattr(a, opt)): die(f"--{opt.replace('_', '-')} must be a Proxmox storage ID (letters, digits, . _ -)")
 if a.workers == 0 and (a.worker_node or a.worker_storage): die("--worker-node/--worker-storage need --workers >= 1")
-if a.node or a.cp_node or a.worker_node:
+placed = {}   # worker number -> {"node": ..., "storage": ...}
+for item in (a.worker_placement.split(",") if a.worker_placement is not None else []):
+    m = re.fullmatch(r"([0-9]+)=([A-Za-z0-9][A-Za-z0-9._-]*)(?::([A-Za-z0-9][A-Za-z0-9._-]{0,63}))?", item.strip())
+    if not m: die(f"--worker-placement: {item!r} is not N=NODE or N=NODE:STORAGE")
+    i = int(m.group(1))
+    if not 1 <= i <= a.workers: die(f"--worker-placement: worker {i} does not exist (--workers {a.workers})")
+    if i in placed: die(f"--worker-placement: worker {i} is listed twice")
+    placed[i] = {k: v for k, v in (("node", m.group(2)), ("storage", m.group(3))) if v}
+if a.node or a.cp_node or a.worker_node or placed:
     envf = root / "apps" / "crossplane-environment" / "environmentconfig.yaml"
     try:
-        nodes = yaml.safe_load(envf.read_text())["data"]["proxmox"]["nodes"]
+        px = yaml.safe_load(envf.read_text())["data"]["proxmox"]
+        nodes = px["nodes"]
     except Exception as e:
         die(f"cannot read nodes from {envf.relative_to(root)}: {e}")
-    for opt in ("node", "cp_node", "worker_node"):
-        v = getattr(a, opt)
+    wanted = [(f"--{opt.replace('_', '-')}", getattr(a, opt)) for opt in ("node", "cp_node", "worker_node")]
+    wanted += [("--worker-placement", p["node"]) for p in placed.values()]
+    for flag, v in wanted:
         if not v: continue
-        if v not in nodes: die(f"node {v!r} (--{opt.replace('_', '-')}) is not in {envf.relative_to(root)} (known: {', '.join(sorted(nodes))}); add it there first")
+        if v not in nodes: die(f"node {v!r} ({flag}) is not in {envf.relative_to(root)} (known: {', '.join(sorted(nodes))}); add it there first")
         if not (nodes[v] or {}).get("templates"): die(f"node {v!r} has no templates in {envf.relative_to(root)}")
+    for i, p in sorted(placed.items()):
+        st = p.get("storage") or a.worker_storage or a.storage or nodes[p["node"]]["storage"]
+        if p["node"] != px["templateNode"] and st not in px["sharedStorages"]:
+            die(f"worker {i}: storage {st!r} is not shared, so it cannot be cloned to node {p['node']}; use {i}={p['node']}:{px['sharedStorages'][0]}")
 
 # collect used addresses
 used = set(); ranges = []
@@ -240,6 +256,9 @@ host = a.hello_host or f"hello-{n}.ellin.net"
 
 def role_fields(node, storage):
     return ", ".join(([f"node: {node}"] if node else []) + ([f"storage: {storage}"] if storage else []))
+wfields = ["count: %d" % a.workers] + ([role_fields(a.worker_node, a.worker_storage)] if (a.worker_node or a.worker_storage) else [])
+if placed:   # list index = worker number - 1; {} keeps the default; nothing after the last placed worker
+    wfields.append("placement: [%s]" % ", ".join("{%s}" % role_fields(placed.get(i, {}).get("node"), placed.get(i, {}).get("storage")) for i in range(1, max(placed) + 1)))
 xr = f"""# Created by hack/new-talos-cluster.sh. Teardown: kubectl annotate taloscluster {n} platform.ellin.net/teardown=true,
 # wait for PHASE=TornDown, delete the object, then hack/new-talos-cluster.sh --remove {n}.
 apiVersion: platform.ellin.net/v1alpha1
@@ -250,7 +269,7 @@ spec:
     controlPlaneIP: {cp}
 """ + (f"    workerIPs: [{', '.join(map(str, wips))}]\n" if wips else "") \
   + (f"  controlPlane: {{{role_fields(a.cp_node, a.cp_storage)}}}\n" if (a.cp_node or a.cp_storage) else "") \
-  + f"  workers: {{{', '.join(['count: %d' % a.workers] + ([role_fields(a.worker_node, a.worker_storage)] if (a.worker_node or a.worker_storage) else []))}}}\n"
+  + f"  workers: {{{', '.join(wfields)}}}\n"
 
 metallb_opt = "" if a.workers else '\n        options:\n          metallb_ignore_exclude_lb: "true"   # 0 workers: the control plane must serve LB IPs; remove when workers are added'
 entry = f"""
@@ -274,7 +293,8 @@ entry = f"""
 """
 cp_pve = a.cp_node or a.node or "pve"; w_pve = a.worker_node or a.node or "pve"
 rows = [f"| {cp} | {vmid(cp)} | {n}-cp-1 | {cp_pve} | PENDING | Not Terraform: Crossplane `TalosCluster` {n} control plane |"]
-rows += [f"| {w} | {vmid(w)} | {n}-w-{i+1} | {w_pve} | PENDING | Not Terraform: Crossplane `TalosCluster` {n} worker |" for i, w in enumerate(wips)]
+w_node = lambda i: placed.get(i, {}).get("node") or w_pve   # i = worker number
+rows += [f"| {w} | {vmid(w)} | {n}-w-{i+1} | {w_node(i+1)} | PENDING | Not Terraform: Crossplane `TalosCluster` {n} worker |" for i, w in enumerate(wips)]
 lbrow = f"| {lb[0]} – {lb[1]} | {n} | PENDING | Crossplane-built cluster |"
 
 print(f"cluster {n}: CP {cp} (VM {vmid(cp)}), workers {[str(w) for w in wips]}, MetalLB {lb[0]}-{lb[1]}, host {host}")
@@ -286,7 +306,7 @@ if a.dry_run: print("\ndry-run: no files changed"); sys.exit(0)
 if a.reserve:
     cat = lambda node: {"pve": "VMs — homelab-1 (pve)", "pve2": "VMs — homelab-3 (pve2)"}.get(node, f"VMs ({node})")
     recs = [dict(type="vm", name=f"{n}-cp-1", ip=str(cp), vm_id=vmid(cp), pve_node=cp_pve, cluster=n, category=cat(cp_pve), managed_by="lab-manager")]
-    recs += [dict(type="vm", name=f"{n}-w-{i+1}", ip=str(w), vm_id=vmid(w), pve_node=w_pve, cluster=n, category=cat(w_pve), managed_by="lab-manager") for i, w in enumerate(wips)]
+    recs += [dict(type="vm", name=f"{n}-w-{i+1}", ip=str(w), vm_id=vmid(w), pve_node=w_node(i+1), cluster=n, category=cat(w_node(i+1)), managed_by="lab-manager") for i, w in enumerate(wips)]
     recs += [dict(type="metallb", name=f"MetalLB — {n}", ip=str(lb[0]), ip_end=str(lb[1]), cluster=n, category="MetalLB pools (VLAN 10)", managed_by="lab-manager")]
     made = []
     for r in recs:

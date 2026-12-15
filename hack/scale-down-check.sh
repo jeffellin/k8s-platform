@@ -8,7 +8,7 @@
 # Which cluster it looks at: --kubeconfig FILE if given, else the $KUBECONFIG you already have set (point it at the cluster's own
 # kubeconfig), else it fetches the cluster's kubeconfig from the manager with hack/get-kubeconfig.sh (needs manager access).
 # Removes workers <cluster>-w-<N> with N > new-count (highest first). Changes nothing in the cluster. With --edit it also rewrites
-# workerIPs and workers.count in apps/talos-clusters/<cluster>.yaml (only when the verdict is not DATA AT RISK; review the diff, then PR).
+# workerIPs, workers.count (and trims workers.placement) in apps/talos-clusters/<cluster>.yaml (only when the verdict is not DATA AT RISK; review the diff, then PR).
 # Exit: 0 safe or warnings only, 2 bad input, 3 data at risk (the Job would refuse unless the XR has platform.ellin.net/allow-data-loss: "true").
 set -euo pipefail
 
@@ -95,7 +95,7 @@ if [[ "$risk" == 1 ]]; then
 elif [[ "$warn" -gt 0 ]]; then echo "OK, with ${warn} warning(s) above. No data is lost; the drain may be slow or blocked."
 else echo "SAFE. Nothing is pinned to the node(s) and every pod has a controller."; fi
 echo
-echo "Change in apps/talos-clusters/${NAME}.yaml: remove ${ips}from workerIPs AND set workers.count to ${COUNT} (they must match)."
+echo "Change in apps/talos-clusters/${NAME}.yaml: remove ${ips}from workerIPs AND set workers.count to ${COUNT} (they must match). If it has workers.placement, keep at most ${COUNT} entries."
 echo "After the scale-down: free ${ips}and VM ID(s) $(for r in "${remove[@]}"; do awk -F'\t' '{split($3,a,"."); printf "%d%03d ", a[3], a[4]}' <<<"$r"; done)in VLAN10-IP-ALLOCATION.md."
 
 if [[ "$EDIT" == 1 ]]; then
@@ -110,6 +110,12 @@ ips = [x.strip() for x in ipm[0].split(',') if x.strip()]
 if count >= len(ips): sys.exit("file lists %d worker IPs; %d is not a reduction" % (len(ips), count))
 s = re.sub(r'workerIPs:\s*\[[^\]]*\]', 'workerIPs: [' + ','.join(ips[:count]) + ']', s)
 s = re.sub(r'(workers:\s*\{[^}]*count:\s*)\d+', lambda m: m.group(1) + str(count), s)
+# workers.placement may not be longer than workers.count: drop the entries of the removed workers
+if re.search(r'(?m)^[^#\n]*\bplacement:', s):
+    pm = re.findall(r'placement:\s*\[((?:\s*\{[^{}\n]*\}\s*,?)*)\s*\]', s)
+    if len(pm) != 1: sys.exit("cannot read workers.placement in " + p + " (expected a one-line list); edit the file by hand")
+    keep = re.findall(r'\{[^{}]*\}', pm[0])[:count]
+    s = re.sub(r'placement:\s*\[(?:\s*\{[^{}\n]*\}\s*,?)*\s*\]', 'placement: [' + ', '.join(keep) + ']', s)
 open(p, 'w').write(s); print("edited %s: workerIPs %s, workers.count %d. Review `git diff`, then PR." % (p, ips[:count], count))
 PY
 fi

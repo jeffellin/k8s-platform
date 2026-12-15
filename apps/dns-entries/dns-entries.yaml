@@ -1,0 +1,83 @@
+# 10     external-dns.kubernetes.io/target: 71.191.237.229
+#
+#
+#
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: keycloak-external-service
+  namespace: default
+  annotations:
+    external-dns.kubernetes.io/hostname: keycloak.ellin.net
+spec:
+  type: ExternalName
+  externalName: 192.168.10.53
+---
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: truenas-external-service
+  namespace: default
+  annotations:
+    external-dns.kubernetes.io/hostname: truenas.ellin.net
+spec:
+  type: ExternalName
+  externalName: 192.168.1.109
+---
+apiVersion: v1
+kind: Service
+metadata:
+  namespace: default
+  name: dummy-external-service
+  annotations:
+    external-dns.kubernetes.io/hostname: minio.ellin.net
+spec:
+  type: ExternalName
+  externalName: 192.168.1.215
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: s3-external-service
+  namespace: default
+  annotations:
+    external-dns.kubernetes.io/hostname: s3.ellin.net
+spec:
+  type: ExternalName
+  externalName: 192.168.1.215
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dashboard-external-service
+  namespace: default
+  annotations:
+    external-dns.kubernetes.io/hostname: dashboard.ellin.net
+spec:
+  type: ExternalName
+  externalName: 192.168.1.208
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pve-external-service
+  namespace: default
+  annotations:
+    external-dns.kubernetes.io/hostname: pve.ellin.net
+spec:
+  type: ExternalName
+  externalName: 192.168.1.52
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dash-external-service
+  namespace: default
+  annotations:
+    external-dns.kubernetes.io/hostname: dash.ellin.net
+spec:
+  type: ExternalName
+  externalName: 192.168.10.53
