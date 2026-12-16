@@ -1,0 +1,16 @@
+# Lets the agent on lab-demo join. The JWKS is lab-demo's PUBLIC signing keys; refresh it if that cluster is rebuilt:
+#   kubectl --context <lab-demo> get --raw /openid/v1/jwks
+apiVersion: resources.teleport.dev/v2
+kind: TeleportProvisionToken
+metadata:
+  name: lab-demo-kube-join
+  namespace: teleport-cluster
+spec:
+  roles: [Kube]
+  join_method: kubernetes
+  kubernetes:
+    type: static_jwks
+    static_jwks:
+      jwks: '{"keys":[{"use":"sig","kty":"RSA","kid":"CF-KF0NXaDCzVmAFdStm2uJ-rmG5VIaX0qupbkwCbkw","alg":"RS256","n":"7thWE-Q-KCYoFpC70DTHWn-nbt2d9RGLz5O6TJGMzdHfLiNVpgOsN38J7wHEFM25e8DHcsPyB6XY-js1_wBgWkaiF0DB1YcaK15FgrVwCEraf6aOgwe1Mrd7H1aV28p49qFfFWfSitVk01bj43pvzwwkZLmurV_FxOabZUw5N_A9OmTQusvbvPIhLkKiHdUJAX9E11uPJDwwRtuQQRlqzXToCsk0R0uVYSMFNb0rDKp0X8TxfmlyEE9KZ3DDVn682Ph2HLHYoOmlwlLRWTojBei11yMJACSEcxL0hnXaor2b1J3MdYXNjQbEeNipP6ZwkP0gFaIxSVU-s0NQfzTXYrhj6RsFm2rBJwVIrS06NECvDhmV73TC8pMsGcHVZ-kROkI7UUwRawltLBWj7stkCNqgDfplB97vVfDHDcvzr-b8raDH1upLkPJAJtfdts-72YGlqtTMxqkvH2bjOX8tG3IYHX69Laf3C_eEp7RJYRCJGd2nsax2E7fi2jUCDfC-PK78jT-ttExS7fAgQD4-Wxk8mjZe1oF5CwAnKb0qLdK9YbiCpqKtX6uvGzBFWztluyX2KnNvjxY9SaSY88bQeyRco8Xal-ynnbHShGZdW84zU6YYLwpqk53K18En0kifWRbwREwDqsvW_EgARvrhyH6SWI4wN2gX69RpCA2q_Jc","e":"AQAB"}]}'
+    allow:
+      - service_account: "teleport-agent:teleport-kube-agent"

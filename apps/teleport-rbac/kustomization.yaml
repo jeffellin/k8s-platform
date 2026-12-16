@@ -5,3 +5,4 @@ resources:
   - roles-platform.yaml
   - access-lists.yaml
   - users-test.yaml
+  - token-lab-demo.yaml

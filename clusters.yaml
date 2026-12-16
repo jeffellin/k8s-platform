@@ -152,3 +152,8 @@ clusters:
       - name: hello-nginx
         options:
           hello_host: hello-lab-demo.ellin.net
+      - name: teleport-kube-agent
+        options:
+          teleport_kube_cluster: lab-demo
+          teleport_demo: gitops
+          teleport_function: cicd
