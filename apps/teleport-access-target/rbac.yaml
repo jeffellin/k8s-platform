@@ -1,0 +1,41 @@
+# What Teleport groups may do on a cluster labelled function: target. Options: teleport_demo, teleport_namespace.
+apiVersion: v1
+kind: Namespace
+metadata: {name: "${teleport_namespace}"}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: {name: teleport-demo-viewer}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: view}
+subjects:
+  - {apiGroup: rbac.authorization.k8s.io, kind: Group, name: "${teleport_demo}:viewer"}
+---
+# Restart and pause rollouts, delete pods. `view` above supplies the reads.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: {name: teleport-demo-operator}
+rules:
+  - {apiGroups: [apps], resources: [deployments], verbs: [patch]}
+  - {apiGroups: [""], resources: [pods], verbs: [delete]}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: {name: teleport-demo-operator}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: teleport-demo-operator}
+subjects:
+  - {apiGroup: rbac.authorization.k8s.io, kind: Group, name: "${teleport_demo}:operator"}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: {name: teleport-demo-admin}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: cluster-admin}
+subjects:
+  - {apiGroup: rbac.authorization.k8s.io, kind: Group, name: "${teleport_demo}:admin"}
+---
+# The bot (Argo CD through tbot): this namespace only.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: teleport-demo-deployer, namespace: "${teleport_namespace}"}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: edit}
+subjects:
+  - {apiGroup: rbac.authorization.k8s.io, kind: Group, name: "${teleport_demo}:deployer"}

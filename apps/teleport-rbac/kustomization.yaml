@@ -6,3 +6,4 @@ resources:
   - access-lists.yaml
   - users-test.yaml
   - token-lab-demo.yaml
+  - token-gitops-target.yaml

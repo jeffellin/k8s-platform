@@ -157,6 +157,9 @@ clusters:
           teleport_kube_cluster: lab-demo
           teleport_demo: gitops
           teleport_function: cicd
+      - name: teleport-access-cicd
+        options:
+          teleport_demo: gitops
 
   gitops-target:                              # Crossplane-built Talos cluster (XR apps/talos-clusters/gitops-target.yaml): CP 192.168.10.76, 0 worker(s)
     secrets: manager
@@ -177,3 +180,12 @@ clusters:
       - name: hello-nginx
         options:
           hello_host: hello-gitops-target.ellin.net
+      - name: teleport-kube-agent
+        options:
+          teleport_kube_cluster: gitops-target
+          teleport_demo: gitops
+          teleport_function: target
+      - name: teleport-access-target
+        options:
+          teleport_demo: gitops
+          teleport_namespace: gitops-app
