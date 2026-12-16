@@ -133,3 +133,21 @@ clusters:
         options:
           teleport_host: tk710.ellin.net
           teleport_enterprise: "true"
+
+  lab-demo:                              # Crossplane-built Talos cluster (XR apps/talos-clusters/lab-demo.yaml): CP 192.168.10.74, 1 worker(s)
+    secrets: manager
+    vars:
+      external_dns_txt_id: lab-demo
+    apps:
+      - name: metallb
+      - name: metallb-config
+        options:
+          metal_lb_address_pool: 192.168.11.55-192.168.11.64
+      - name: metrics-server
+      - name: contour
+      - name: cert-manager
+      - name: cluster-issuers
+      - name: external-dns
+      - name: hello-nginx
+        options:
+          hello_host: hello-lab-demo.ellin.net
