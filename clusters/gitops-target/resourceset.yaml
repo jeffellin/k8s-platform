@@ -71,6 +71,25 @@ spec:
       zone_id: ZM4W2IR7IZJ3M
       external_dns_txt_id: gitops-target
       hello_host: hello-gitops-target.ellin.net
+  - name: teleport-kube-agent
+    dependsOn: []
+    vars:
+      cert_email: jeff@ellin.net
+      aws_region: us-east-1
+      zone_id: ZM4W2IR7IZJ3M
+      external_dns_txt_id: gitops-target
+      teleport_kube_cluster: gitops-target
+      teleport_demo: gitops
+      teleport_function: target
+  - name: teleport-access-target
+    dependsOn: []
+    vars:
+      cert_email: jeff@ellin.net
+      aws_region: us-east-1
+      zone_id: ZM4W2IR7IZJ3M
+      external_dns_txt_id: gitops-target
+      teleport_demo: gitops
+      teleport_namespace: gitops-app
   resourcesTemplate: |
     apiVersion: kustomize.toolkit.fluxcd.io/v1
     kind: Kustomization

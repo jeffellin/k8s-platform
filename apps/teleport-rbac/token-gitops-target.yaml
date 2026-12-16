@@ -1,0 +1,16 @@
+# Lets the agent on gitops-target join. The JWKS is gitops-target's PUBLIC signing keys; refresh it if that cluster is rebuilt:
+#   kubectl --context <gitops-target> get --raw /openid/v1/jwks
+apiVersion: resources.teleport.dev/v2
+kind: TeleportProvisionToken
+metadata:
+  name: gitops-target-kube-join
+  namespace: teleport-cluster
+spec:
+  roles: [Kube]
+  join_method: kubernetes
+  kubernetes:
+    type: static_jwks
+    static_jwks:
+      jwks: '{"keys":[{"use":"sig","kty":"RSA","kid":"T5-gC_ekEKYVnugzQaq5fnK49lsoPPZDvm7YmdlC9lc","alg":"RS256","n":"tesTl_JSyPOoYFpke-n2uKkr8BTGzboSjSZt61x7UtWNelQStq2q_h62A_xwxH-e5tagvoW3FiIsyOcMruYLCKHgHEAkbegx_rnttlQzPv751alRs-QHUCdayM-NLVfL8AT0tnJYREh43fkyxOGsT3rbijOs5iLzjPyLzh_JXtyeZHe7_8hGjUskbtmndBkhYWOApzo01qeBijJdAURS_KHKcjaFhLr7YMlPeBCrdry5KG97ibBiX8ni9vR-vYmmFufSkQ1E0Dj3COw-l1cTFRqwXld66FzC-VIatCaypVlZuBtETI6Dp2vQcqAxDmVE--SuGdvHCr_psYPGohtJvfCQqTGrgAPi0JsRJJTZR8uWJ99XPl9H5BE48Rs-bTPfPkvdKrJ0ec_Ogmj6fnidveCuWnf1gTkZvKbH_GF0vbU2HwwJJ3OiX7Losd9306d35Jk4BHF7va0yI_yDBNxM-Q-eoSdokMYeW7Rm1P5b3GZO2yfPiSFMKuZ025XM9wPIMMtM8aQht8_3HJu7zv7B9Hb0AGIvcEDFsl7NIgnXnuqML5K9LKEq1mPgPCJ-Ptwy5xfj_FkQWcS0fAfPgUNzKBhKl0w1uygVNdlc4i_f1EF_k5MeZQDq97A7Jnsyqes0B1uie4krDCpxT5g2O-0qpXAnn1pByd8rwxB8qXsuqz8","e":"AQAB"}]}'
+    allow:
+      - service_account: "teleport-agent:teleport-kube-agent"
