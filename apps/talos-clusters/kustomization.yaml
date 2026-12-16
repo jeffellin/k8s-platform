@@ -6,3 +6,4 @@ resources:
 - mixeddisk.yaml
 - placement-test.yaml
 - teleport-homelab.yaml
+- lab-demo.yaml
