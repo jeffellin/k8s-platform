@@ -1,0 +1,41 @@
+# Test personas. No direct roles: access comes from the Access Lists. Set a password with: tctl users reset <name>
+---
+apiVersion: resources.teleport.dev/v2
+kind: TeleportUser
+metadata:
+  name: test-engineer
+  namespace: teleport-cluster
+spec:
+  roles: []
+---
+apiVersion: resources.teleport.dev/v2
+kind: TeleportUser
+metadata:
+  name: test-operator
+  namespace: teleport-cluster
+spec:
+  roles: []
+---
+apiVersion: resources.teleport.dev/v2
+kind: TeleportUser
+metadata:
+  name: test-manager
+  namespace: teleport-cluster
+spec:
+  roles: []
+---
+apiVersion: resources.teleport.dev/v2
+kind: TeleportUser
+metadata:
+  name: test-admin
+  namespace: teleport-cluster
+spec:
+  roles: []
+---
+apiVersion: resources.teleport.dev/v2
+kind: TeleportUser
+metadata:
+  name: test-auditor
+  namespace: teleport-cluster
+spec:
+  roles: []

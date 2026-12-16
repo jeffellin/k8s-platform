@@ -1,0 +1,2 @@
+namespace: teleport-cluster
+dependsOn: [teleport]   # the operator and its CRDs come with the teleport app (operator.enabled)
