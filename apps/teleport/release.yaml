@@ -35,6 +35,8 @@ spec:
   values:
     clusterName: ${teleport_host}
     proxyListenerMode: multiplex
+    operator:
+      enabled: true          # manage roles, users etc. as TeleportRoleV8 / TeleportUser objects; installs the CRDs
     enterprise: ${teleport_enterprise:-false}
     highAvailability:
       certManager:
