@@ -7,7 +7,7 @@ metadata:
   annotations: {description: "gitops demo - read only"}
 spec:
   allow:
-    kubernetes_labels: {scope: demo, demo: gitops}
+    kubernetes_labels: {scope: demo, demo: gitops, function: target}
     kubernetes_groups: ['gitops:viewer']       # bind to ClusterRole view in the target cluster (excludes Secrets)
     kubernetes_resources:
       - {kind: '*', api_group: '*', namespace: '*', name: '*', verbs: [get, list, watch]}
@@ -21,7 +21,7 @@ metadata:
   annotations: {description: "gitops demo - restart and pause rollouts, delete pods"}
 spec:
   allow:
-    kubernetes_labels: {scope: demo, demo: gitops}
+    kubernetes_labels: {scope: demo, demo: gitops, function: target}
     kubernetes_groups: ['gitops:operator']     # the target cluster's RBAC + admission policy limit what a patch may change
     kubernetes_resources:
       - {kind: '*', api_group: '*', namespace: '*', name: '*', verbs: [get, list, watch]}
@@ -37,7 +37,7 @@ metadata:
   annotations: {description: "gitops demo - full access"}
 spec:
   allow:
-    kubernetes_labels: {scope: demo, demo: gitops}
+    kubernetes_labels: {scope: demo, demo: gitops, function: target}
     kubernetes_groups: ['gitops:admin']
     kubernetes_resources:
       - {kind: '*', api_group: '*', namespace: '*', name: '*', verbs: ['*']}
@@ -65,3 +65,17 @@ spec:
   allow:
     review_requests:
       roles: [gitops-admin]
+---
+apiVersion: resources.teleport.dev/v1
+kind: TeleportRoleV8
+metadata:
+  name: gitops-cicd-admin
+  namespace: teleport-cluster
+  annotations: {description: "gitops demo - full access to the Argo CD cluster; standing admins only, never requestable"}
+spec:
+  allow:
+    kubernetes_labels: {scope: demo, demo: gitops, function: cicd}
+    kubernetes_groups: ['gitops:cicd-admin']
+    kubernetes_resources:
+      - {kind: '*', api_group: '*', namespace: '*', name: '*', verbs: ['*']}
+      - {kind: namespaces, api_group: '', name: '*', verbs: ['*']}

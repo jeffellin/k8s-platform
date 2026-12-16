@@ -57,7 +57,7 @@ spec:
   audit:
     recurrence: {frequency: 6months, day_of_month: "1"}
   grants:
-    roles: [gitops-admin]
+    roles: [gitops-admin, gitops-cicd-admin]
 ---
 apiVersion: resources.teleport.dev/v1
 kind: TeleportAccessList
