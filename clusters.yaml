@@ -133,6 +133,7 @@ clusters:
         options:
           teleport_host: tk710.ellin.net
           teleport_enterprise: "true"
+      - name: teleport-rbac       # roles, Access Lists and test users (needs the operator)
 
   lab-demo:                              # Crossplane-built Talos cluster (XR apps/talos-clusters/lab-demo.yaml): CP 192.168.10.74, 1 worker(s)
     secrets: manager

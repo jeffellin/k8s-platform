@@ -1,0 +1,90 @@
+# Members are not managed here (the operator has no member resource): tctl acl users add <list> <user>
+apiVersion: resources.teleport.dev/v1
+kind: TeleportAccessList
+metadata:
+  name: engineers
+  namespace: teleport-cluster
+spec:
+  title: Engineers
+  description: "Read, and request admin"
+  owners:
+    - {name: managers, membership_kind: MEMBERSHIP_KIND_LIST}
+  audit:
+    recurrence: {frequency: 6months, day_of_month: "1"}
+  grants:
+    roles: [gitops-viewer, gitops-requester]
+---
+apiVersion: resources.teleport.dev/v1
+kind: TeleportAccessList
+metadata:
+  name: operators
+  namespace: teleport-cluster
+spec:
+  title: Operators
+  description: "Read, restart and roll out"
+  owners:
+    - {name: managers, membership_kind: MEMBERSHIP_KIND_LIST}
+  audit:
+    recurrence: {frequency: 6months, day_of_month: "1"}
+  grants:
+    roles: [gitops-viewer, gitops-operator]
+---
+apiVersion: resources.teleport.dev/v1
+kind: TeleportAccessList
+metadata:
+  name: managers
+  namespace: teleport-cluster
+spec:
+  title: Managers
+  description: "Approve requests, view audit logs and recordings"
+  owners:
+    - {name: platform, membership_kind: MEMBERSHIP_KIND_LIST}
+  audit:
+    recurrence: {frequency: 6months, day_of_month: "1"}
+  grants:
+    roles: [gitops-reviewer, platform-auditor]
+---
+apiVersion: resources.teleport.dev/v1
+kind: TeleportAccessList
+metadata:
+  name: admins
+  namespace: teleport-cluster
+spec:
+  title: Admins
+  description: "Full access to the demos"
+  owners:
+    - {name: managers, membership_kind: MEMBERSHIP_KIND_LIST}
+  audit:
+    recurrence: {frequency: 6months, day_of_month: "1"}
+  grants:
+    roles: [gitops-admin, gitops-cicd-admin]
+---
+apiVersion: resources.teleport.dev/v1
+kind: TeleportAccessList
+metadata:
+  name: auditors
+  namespace: teleport-cluster
+spec:
+  title: Auditors
+  description: "Read, plus audit logs and recordings"
+  owners:
+    - {name: managers, membership_kind: MEMBERSHIP_KIND_LIST}
+  audit:
+    recurrence: {frequency: 6months, day_of_month: "1"}
+  grants:
+    roles: [gitops-viewer, platform-auditor]
+---
+apiVersion: resources.teleport.dev/v1
+kind: TeleportAccessList
+metadata:
+  name: platform
+  namespace: teleport-cluster
+spec:
+  title: Platform
+  description: "Run Teleport"
+  owners:
+    - {name: platform, membership_kind: MEMBERSHIP_KIND_LIST}
+  audit:
+    recurrence: {frequency: 6months, day_of_month: "1"}
+  grants:
+    roles: [platform-admin]

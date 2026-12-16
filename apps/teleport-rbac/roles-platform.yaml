@@ -1,0 +1,31 @@
+# Not demo-scoped.
+apiVersion: resources.teleport.dev/v1
+kind: TeleportRoleV8
+metadata:
+  name: platform-auditor
+  namespace: teleport-cluster
+  annotations: {description: "read audit events and session recordings (all demos)"}
+spec:
+  allow:
+    rules:
+      - {resources: [event], verbs: [list, read]}
+      - {resources: [session], verbs: [list, read]}
+---
+apiVersion: resources.teleport.dev/v1
+kind: TeleportRoleV8
+metadata:
+  name: platform-admin
+  namespace: teleport-cluster
+  annotations: {description: "manage Teleport and platform resources"}
+spec:
+  allow:
+    logins: [root]
+    node_labels: {scope: platform}
+    kubernetes_labels: {scope: platform}
+    kubernetes_groups: ['system:masters']
+    kubernetes_resources:
+      - {kind: '*', api_group: '*', namespace: '*', name: '*', verbs: ['*']}
+      - {kind: namespaces, api_group: '', name: '*', verbs: ['*']}
+    rules:
+      - resources: [role, user, bot, token, access_list, lock, cluster_auth_preference, cluster_networking_config, session_recording_config, node, kube_server]
+        verbs: [list, read, create, update, delete]
