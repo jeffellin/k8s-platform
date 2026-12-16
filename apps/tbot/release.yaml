@@ -1,0 +1,40 @@
+# tbot: joins Teleport as a bot and writes an Argo CD cluster Secret for every matching deploy target.
+# Option (clusters.yaml, app `tbot`), REQUIRED: teleport_demo, the demo whose targets this Argo CD deploys to.
+# Bot, role and join token (<demo>-argocd...) are in apps/teleport-rbac.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata: {name: teleport, namespace: argocd}
+spec:
+  interval: 1h
+  url: https://charts.releases.teleport.dev
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata: {name: tbot, namespace: argocd}
+spec:
+  interval: 30m
+  install:
+    timeout: 15m
+    remediation: {retries: -1}
+  upgrade:
+    timeout: 15m
+    remediation: {retries: 3}
+  chart:
+    spec:
+      chart: tbot
+      version: 19.0.3          # keep in step with apps/teleport
+      sourceRef: {kind: HelmRepository, name: teleport}
+  values:
+    clusterName: tk710.ellin.net
+    teleportProxyAddress: tk710.ellin.net:443
+    joinMethod: kubernetes
+    token: ${teleport_demo}-argocd-join
+    defaultOutput:
+      enabled: false
+    argocd:
+      enabled: true
+      clusterSelectors:
+        - labels: {scope: demo, demo: "${teleport_demo}", function: target}
+      namespaces: ["${teleport_demo}-app"]
+      clusterResources: false
+      clusterNameTemplate: "{{.KubeName}}"

@@ -160,6 +160,9 @@ clusters:
       - name: teleport-access-cicd
         options:
           teleport_demo: gitops
+      - name: tbot
+        options:
+          teleport_demo: gitops
 
   gitops-target:                              # Crossplane-built Talos cluster (XR apps/talos-clusters/gitops-target.yaml): CP 192.168.10.76, 0 worker(s)
     secrets: manager
