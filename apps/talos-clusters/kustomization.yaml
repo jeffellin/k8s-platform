@@ -7,3 +7,4 @@ resources:
 - placement-test.yaml
 - teleport-homelab.yaml
 - lab-demo.yaml
+- gitops-target.yaml
