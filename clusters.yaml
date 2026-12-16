@@ -157,3 +157,23 @@ clusters:
           teleport_kube_cluster: lab-demo
           teleport_demo: gitops
           teleport_function: cicd
+
+  gitops-target:                              # Crossplane-built Talos cluster (XR apps/talos-clusters/gitops-target.yaml): CP 192.168.10.76, 0 worker(s)
+    secrets: manager
+    vars:
+      external_dns_txt_id: gitops-target
+    apps:
+      - name: metallb
+        options:
+          metallb_ignore_exclude_lb: "true"   # 0 workers: the control plane must serve LB IPs; remove when workers are added
+      - name: metallb-config
+        options:
+          metal_lb_address_pool: 192.168.11.65-192.168.11.74
+      - name: metrics-server
+      - name: contour
+      - name: cert-manager
+      - name: cluster-issuers
+      - name: external-dns
+      - name: hello-nginx
+        options:
+          hello_host: hello-gitops-target.ellin.net
