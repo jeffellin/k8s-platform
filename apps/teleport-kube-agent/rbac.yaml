@@ -1,0 +1,7 @@
+# What the Teleport group may do in this cluster. Granted by the role <demo>-cicd-admin (apps/teleport-rbac).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: {name: teleport-cicd-admin}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: cluster-admin}
+subjects:
+  - {apiGroup: rbac.authorization.k8s.io, kind: Group, name: "${teleport_demo}:cicd-admin"}

@@ -1,0 +1,52 @@
+# Enrolls this cluster in Teleport for kubectl access.
+# Options (clusters.yaml, app `teleport-kube-agent`), all REQUIRED:
+#   teleport_kube_cluster   name shown in Teleport
+#   teleport_demo           value of the `demo` label
+#   teleport_function       value of the `function` label (cicd or target)
+# The join token `<cluster>-kube-join` (apps/teleport-rbac) trusts this cluster's service account signing keys: no secret in Git.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata: {name: teleport, namespace: teleport-agent}
+spec:
+  interval: 1h
+  url: https://charts.releases.teleport.dev
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata: {name: teleport-kube-agent, namespace: teleport-agent}
+spec:
+  interval: 30m
+  install:
+    timeout: 15m
+    remediation: {retries: -1}
+  upgrade:
+    timeout: 15m
+    remediation: {retries: 3}
+  chart:
+    spec:
+      chart: teleport-kube-agent
+      version: 19.0.3          # keep in step with apps/teleport; agents must not be newer than the cluster
+      sourceRef: {kind: HelmRepository, name: teleport}
+  values:
+    roles: kube
+    proxyAddr: tk710.ellin.net:443
+    enterprise: true
+    kubeClusterName: ${teleport_kube_cluster}
+    labels:
+      scope: demo
+      demo: ${teleport_demo}
+      function: ${teleport_function}
+    joinParams:
+      method: kubernetes
+      tokenName: ${teleport_kube_cluster}-kube-join
+    # static_jwks join: Teleport only accepts a short-lived token whose audience is the Teleport cluster name, which the chart
+    # does not create. KUBERNETES_TOKEN_PATH points the agent at this one instead of the default service account token.
+    extraVolumes:
+      - name: join-token
+        projected:
+          sources:
+            - serviceAccountToken: {path: token, audience: tk710.ellin.net, expirationSeconds: 600}
+    extraVolumeMounts:
+      - {name: join-token, mountPath: /var/run/secrets/teleport-join, readOnly: true}
+    extraEnv:
+      - {name: KUBERNETES_TOKEN_PATH, value: /var/run/secrets/teleport-join/token}
