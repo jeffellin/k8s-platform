@@ -1,0 +1,38 @@
+# The bot Argo CD (on lab-demo) deploys with: its role, the bot and its join token. Bot roles start with bot-.
+apiVersion: resources.teleport.dev/v1
+kind: TeleportRoleV8
+metadata:
+  name: bot-gitops-argocd-deploy
+  namespace: teleport-cluster
+  annotations: {description: "gitops demo - Argo CD deploys into gitops-app on the target"}
+spec:
+  allow:
+    kubernetes_labels: {scope: demo, demo: gitops, function: target}
+    kubernetes_groups: ['gitops:deployer']     # bound to ClusterRole edit in gitops-app only (apps/teleport-access-target)
+    kubernetes_resources:
+      - {kind: '*', api_group: '*', namespace: gitops-app, name: '*', verbs: ['*']}
+---
+apiVersion: resources.teleport.dev/v1
+kind: TeleportBotV1
+metadata:
+  name: gitops-argocd
+  namespace: teleport-cluster
+spec:
+  roles: [bot-gitops-argocd-deploy]
+---
+# JWKS: lab-demo's public signing keys (same as token-lab-demo.yaml); refresh both if that cluster is rebuilt.
+apiVersion: resources.teleport.dev/v2
+kind: TeleportProvisionToken
+metadata:
+  name: gitops-argocd-join
+  namespace: teleport-cluster
+spec:
+  roles: [Bot]
+  bot_name: gitops-argocd
+  join_method: kubernetes
+  kubernetes:
+    type: static_jwks
+    static_jwks:
+      jwks: '{"keys":[{"use":"sig","kty":"RSA","kid":"CF-KF0NXaDCzVmAFdStm2uJ-rmG5VIaX0qupbkwCbkw","alg":"RS256","n":"7thWE-Q-KCYoFpC70DTHWn-nbt2d9RGLz5O6TJGMzdHfLiNVpgOsN38J7wHEFM25e8DHcsPyB6XY-js1_wBgWkaiF0DB1YcaK15FgrVwCEraf6aOgwe1Mrd7H1aV28p49qFfFWfSitVk01bj43pvzwwkZLmurV_FxOabZUw5N_A9OmTQusvbvPIhLkKiHdUJAX9E11uPJDwwRtuQQRlqzXToCsk0R0uVYSMFNb0rDKp0X8TxfmlyEE9KZ3DDVn682Ph2HLHYoOmlwlLRWTojBei11yMJACSEcxL0hnXaor2b1J3MdYXNjQbEeNipP6ZwkP0gFaIxSVU-s0NQfzTXYrhj6RsFm2rBJwVIrS06NECvDhmV73TC8pMsGcHVZ-kROkI7UUwRawltLBWj7stkCNqgDfplB97vVfDHDcvzr-b8raDH1upLkPJAJtfdts-72YGlqtTMxqkvH2bjOX8tG3IYHX69Laf3C_eEp7RJYRCJGd2nsax2E7fi2jUCDfC-PK78jT-ttExS7fAgQD4-Wxk8mjZe1oF5CwAnKb0qLdK9YbiCpqKtX6uvGzBFWztluyX2KnNvjxY9SaSY88bQeyRco8Xal-ynnbHShGZdW84zU6YYLwpqk53K18En0kifWRbwREwDqsvW_EgARvrhyH6SWI4wN2gX69RpCA2q_Jc","e":"AQAB"}]}'
+    allow:
+      - service_account: "argocd:tbot"

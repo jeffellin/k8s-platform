@@ -88,6 +88,14 @@ spec:
       zone_id: ZM4W2IR7IZJ3M
       external_dns_txt_id: lab-demo
       teleport_demo: gitops
+  - name: tbot
+    dependsOn: []
+    vars:
+      cert_email: jeff@ellin.net
+      aws_region: us-east-1
+      zone_id: ZM4W2IR7IZJ3M
+      external_dns_txt_id: lab-demo
+      teleport_demo: gitops
   resourcesTemplate: |
     apiVersion: kustomize.toolkit.fluxcd.io/v1
     kind: Kustomization
