@@ -83,7 +83,7 @@ spec:
   title: Platform
   description: "Run Teleport"
   owners:
-    - {name: platform, membership_kind: MEMBERSHIP_KIND_LIST}
+    - {name: jeff, membership_kind: MEMBERSHIP_KIND_USER}   # the root list: it cannot own itself
   audit:
     recurrence: {frequency: 6months, day_of_month: "1"}
   grants:
