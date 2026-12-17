@@ -133,7 +133,13 @@ clusters:
         options:
           teleport_host: tk710.ellin.net
           teleport_enterprise: "true"
-      - name: teleport-rbac       # roles, Access Lists and test users (needs the operator)
+      - name: teleport-rbac       # platform roles, Access List and agent join tokens (needs the operator)
+      - name: demo-repo           # the gitops demo: argo-deployment/teleport-server
+        dependsOn: [teleport]
+        options:
+          demo_repo_url: https://git.ellin.net/teleport-demos/argo-deployment.git
+          demo_repo_branch: main
+          demo_repo_path: teleport-server
 
   lab-demo:                              # Crossplane-built Talos cluster (XR apps/talos-clusters/lab-demo.yaml): CP 192.168.10.74, 1 worker(s)
     secrets: manager
@@ -157,12 +163,11 @@ clusters:
           teleport_kube_cluster: lab-demo
           teleport_demo: gitops
           teleport_function: cicd
-      - name: teleport-access-cicd
+      - name: demo-repo           # the gitops demo: argo-deployment/argo-cluster
         options:
-          teleport_demo: gitops
-      - name: tbot
-        options:
-          teleport_demo: gitops
+          demo_repo_url: https://git.ellin.net/teleport-demos/argo-deployment.git
+          demo_repo_branch: main
+          demo_repo_path: argo-cluster
 
   gitops-target:                              # Crossplane-built Talos cluster (XR apps/talos-clusters/gitops-target.yaml): CP 192.168.10.76, 0 worker(s)
     secrets: manager
@@ -188,7 +193,8 @@ clusters:
           teleport_kube_cluster: gitops-target
           teleport_demo: gitops
           teleport_function: target
-      - name: teleport-access-target
+      - name: demo-repo           # the gitops demo: argo-deployment/target-cluster
         options:
-          teleport_demo: gitops
-          teleport_namespace: gitops-app
+          demo_repo_url: https://git.ellin.net/teleport-demos/argo-deployment.git
+          demo_repo_branch: main
+          demo_repo_path: target-cluster

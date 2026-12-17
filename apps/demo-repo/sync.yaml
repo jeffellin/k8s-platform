@@ -1,0 +1,24 @@
+# Syncs one directory of a demo repo onto this cluster. Demos live in their own repos; this repo only says which cluster gets which.
+# Options (clusters.yaml, app `demo-repo`), all REQUIRED:
+#   demo_repo_url      public HTTPS URL of the demo repo
+#   demo_repo_branch   branch to follow
+#   demo_repo_path     directory in that repo for this cluster
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata: {name: demo, namespace: flux-system}
+spec:
+  interval: 5m
+  url: ${demo_repo_url}
+  ref: {branch: "${demo_repo_branch}"}
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata: {name: demo, namespace: flux-system}
+spec:
+  interval: 10m
+  retryInterval: 1m
+  timeout: 20m
+  prune: true
+  wait: true
+  path: ./${demo_repo_path}
+  sourceRef: {kind: GitRepository, name: demo}

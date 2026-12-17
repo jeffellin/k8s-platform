@@ -80,22 +80,16 @@ spec:
       teleport_kube_cluster: lab-demo
       teleport_demo: gitops
       teleport_function: cicd
-  - name: teleport-access-cicd
+  - name: demo-repo
     dependsOn: []
     vars:
       cert_email: jeff@ellin.net
       aws_region: us-east-1
       zone_id: ZM4W2IR7IZJ3M
       external_dns_txt_id: lab-demo
-      teleport_demo: gitops
-  - name: tbot
-    dependsOn: []
-    vars:
-      cert_email: jeff@ellin.net
-      aws_region: us-east-1
-      zone_id: ZM4W2IR7IZJ3M
-      external_dns_txt_id: lab-demo
-      teleport_demo: gitops
+      demo_repo_url: https://git.ellin.net/teleport-demos/argo-deployment.git
+      demo_repo_branch: main
+      demo_repo_path: argo-cluster
   resourcesTemplate: |
     apiVersion: kustomize.toolkit.fluxcd.io/v1
     kind: Kustomization
