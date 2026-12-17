@@ -7,7 +7,7 @@
 #   demo_repo_path     directory in that repo for this cluster
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: GitRepository
-metadata: {name: demo-${demo_name}, namespace: flux-system}
+metadata: {name: "demo-${demo_name}", namespace: flux-system}
 spec:
   interval: 5m
   url: ${demo_repo_url}
@@ -15,7 +15,7 @@ spec:
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
-metadata: {name: demo-${demo_name}, namespace: flux-system}
+metadata: {name: "demo-${demo_name}", namespace: flux-system}
 spec:
   interval: 10m
   retryInterval: 1m
@@ -23,4 +23,4 @@ spec:
   prune: true
   wait: true
   path: ./${demo_repo_path}
-  sourceRef: {kind: GitRepository, name: demo-${demo_name}}
+  sourceRef: {kind: GitRepository, name: "demo-${demo_name}"}
