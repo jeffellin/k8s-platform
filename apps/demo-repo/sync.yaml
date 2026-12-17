@@ -1,5 +1,6 @@
 # Syncs one directory of a demo repo onto this cluster. Demos live in their own repos; this repo only says which cluster gets which.
 # One entry per demo per cluster; give each `as: demo-<name>` so several demos can share a cluster.
+# The objects below are named <demo_name>-demo so they never collide with the Kustomization generated for the `as:` name (demo-<name>).
 # Options (clusters.yaml, app `demo-repo`), all REQUIRED:
 #   demo_name          short name of the demo (names the Flux objects below)
 #   demo_repo_url      public HTTPS URL of the demo repo
@@ -7,7 +8,7 @@
 #   demo_repo_path     directory in that repo for this cluster
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: GitRepository
-metadata: {name: "demo-${demo_name}", namespace: flux-system}
+metadata: {name: "${demo_name}-demo", namespace: flux-system}
 spec:
   interval: 5m
   url: ${demo_repo_url}
@@ -15,7 +16,7 @@ spec:
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
-metadata: {name: "demo-${demo_name}", namespace: flux-system}
+metadata: {name: "${demo_name}-demo", namespace: flux-system}
 spec:
   interval: 10m
   retryInterval: 1m
@@ -23,4 +24,4 @@ spec:
   prune: true
   wait: true
   path: ./${demo_repo_path}
-  sourceRef: {kind: GitRepository, name: "demo-${demo_name}"}
+  sourceRef: {kind: GitRepository, name: "${demo_name}-demo"}
