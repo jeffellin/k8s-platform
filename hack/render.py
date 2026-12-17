@@ -28,7 +28,7 @@ spec:
   timeout: 20m   # >= HelmRelease install timeout (15m): a slow image pull must not fail the Kustomization first (F20)
   prune: true
   wait: true
-  path: ./apps/<< inputs.name >>
+  path: ./apps/<< inputs.app >>
   sourceRef: {kind: GitRepository, name: flux-system}
   dependsOn: << inputs.dependsOn | toJson >>
   postBuild:
@@ -107,7 +107,10 @@ for cname, c in cfg["clusters"].items():
         if missing:
             sys.exit(f"{cname}: app '{a['name']}' requires {missing} (apps/{a['name']}/meta.yaml or clusters.yaml)")
         vars_ = {k: str(v) for k, v in {**base, **a.get("options", {})}.items()}
-        apps.append({"name": a["name"], "dependsOn": [{"name": d} for d in deps], "vars": vars_})
+        inst = a.get("as", a["name"])   # `as:` runs the same app more than once on a cluster (e.g. one demo-repo per demo)
+        if inst in {x["name"] for x in apps}:
+            sys.exit(f"{cname}: two entries named '{inst}'; give one an `as:` name")
+        apps.append({"name": inst, "app": a["name"], "dependsOn": [{"name": d} for d in deps], "vars": vars_})
     docs = [resourceset("apps", apps, Lit(APP_TMPL))]
     if secs:
         docs.append(resourceset("app-secrets", secs, Lit(SEC_TMPL)))

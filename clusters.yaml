@@ -134,9 +134,11 @@ clusters:
           teleport_host: tk710.ellin.net
           teleport_enterprise: "true"
       - name: teleport-rbac       # platform roles, Access List and agent join tokens (needs the operator)
-      - name: demo-repo           # the gitops demo: argo-deployment/teleport-server
+      - name: demo-repo
+        as: demo-gitops           # the gitops demo: argo-deployment/teleport-server
         dependsOn: [teleport]
         options:
+          demo_name: gitops
           demo_repo_url: https://git.ellin.net/teleport-demos/argo-deployment.git
           demo_repo_branch: main
           demo_repo_path: teleport-server
@@ -163,8 +165,10 @@ clusters:
           teleport_kube_cluster: lab-demo
           teleport_demo: gitops
           teleport_function: cicd
-      - name: demo-repo           # the gitops demo: argo-deployment/argo-cluster
+      - name: demo-repo
+        as: demo-gitops           # the gitops demo: argo-deployment/argo-cluster
         options:
+          demo_name: gitops
           demo_repo_url: https://git.ellin.net/teleport-demos/argo-deployment.git
           demo_repo_branch: main
           demo_repo_path: argo-cluster
@@ -193,8 +197,10 @@ clusters:
           teleport_kube_cluster: gitops-target
           teleport_demo: gitops
           teleport_function: target
-      - name: demo-repo           # the gitops demo: argo-deployment/target-cluster
+      - name: demo-repo
+        as: demo-gitops           # the gitops demo: argo-deployment/target-cluster
         options:
+          demo_name: gitops
           demo_repo_url: https://git.ellin.net/teleport-demos/argo-deployment.git
           demo_repo_branch: main
           demo_repo_path: target-cluster

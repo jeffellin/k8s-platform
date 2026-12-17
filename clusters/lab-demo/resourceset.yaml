@@ -7,6 +7,7 @@ metadata:
 spec:
   inputs:
   - name: metallb
+    app: metallb
     dependsOn: []
     vars:
       cert_email: jeff@ellin.net
@@ -14,6 +15,7 @@ spec:
       zone_id: ZM4W2IR7IZJ3M
       external_dns_txt_id: lab-demo
   - name: metallb-config
+    app: metallb-config
     dependsOn:
     - name: metallb
     vars:
@@ -23,6 +25,7 @@ spec:
       external_dns_txt_id: lab-demo
       metal_lb_address_pool: 192.168.11.55-192.168.11.64
   - name: metrics-server
+    app: metrics-server
     dependsOn: []
     vars:
       cert_email: jeff@ellin.net
@@ -30,6 +33,7 @@ spec:
       zone_id: ZM4W2IR7IZJ3M
       external_dns_txt_id: lab-demo
   - name: contour
+    app: contour
     dependsOn:
     - name: metallb-config
     vars:
@@ -38,6 +42,7 @@ spec:
       zone_id: ZM4W2IR7IZJ3M
       external_dns_txt_id: lab-demo
   - name: cert-manager
+    app: cert-manager
     dependsOn: []
     vars:
       cert_email: jeff@ellin.net
@@ -45,6 +50,7 @@ spec:
       zone_id: ZM4W2IR7IZJ3M
       external_dns_txt_id: lab-demo
   - name: cluster-issuers
+    app: cluster-issuers
     dependsOn:
     - name: cert-manager
     vars:
@@ -53,6 +59,7 @@ spec:
       zone_id: ZM4W2IR7IZJ3M
       external_dns_txt_id: lab-demo
   - name: external-dns
+    app: external-dns
     dependsOn: []
     vars:
       cert_email: jeff@ellin.net
@@ -60,6 +67,7 @@ spec:
       zone_id: ZM4W2IR7IZJ3M
       external_dns_txt_id: lab-demo
   - name: hello-nginx
+    app: hello-nginx
     dependsOn:
     - name: contour
     - name: cluster-issuers
@@ -71,6 +79,7 @@ spec:
       external_dns_txt_id: lab-demo
       hello_host: hello-lab-demo.ellin.net
   - name: teleport-kube-agent
+    app: teleport-kube-agent
     dependsOn: []
     vars:
       cert_email: jeff@ellin.net
@@ -80,13 +89,15 @@ spec:
       teleport_kube_cluster: lab-demo
       teleport_demo: gitops
       teleport_function: cicd
-  - name: demo-repo
+  - name: demo-gitops
+    app: demo-repo
     dependsOn: []
     vars:
       cert_email: jeff@ellin.net
       aws_region: us-east-1
       zone_id: ZM4W2IR7IZJ3M
       external_dns_txt_id: lab-demo
+      demo_name: gitops
       demo_repo_url: https://git.ellin.net/teleport-demos/argo-deployment.git
       demo_repo_branch: main
       demo_repo_path: argo-cluster
@@ -102,7 +113,7 @@ spec:
       timeout: 20m   # >= HelmRelease install timeout (15m): a slow image pull must not fail the Kustomization first (F20)
       prune: true
       wait: true
-      path: ./apps/<< inputs.name >>
+      path: ./apps/<< inputs.app >>
       sourceRef: {kind: GitRepository, name: flux-system}
       dependsOn: << inputs.dependsOn | toJson >>
       postBuild:

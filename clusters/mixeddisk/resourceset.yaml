@@ -7,6 +7,7 @@ metadata:
 spec:
   inputs:
   - name: metallb
+    app: metallb
     dependsOn: []
     vars:
       cert_email: jeff@ellin.net
@@ -14,6 +15,7 @@ spec:
       zone_id: ZM4W2IR7IZJ3M
       external_dns_txt_id: mixeddisk
   - name: metallb-config
+    app: metallb-config
     dependsOn:
     - name: metallb
     vars:
@@ -23,6 +25,7 @@ spec:
       external_dns_txt_id: mixeddisk
       metal_lb_address_pool: 192.168.11.35-192.168.11.44
   - name: metrics-server
+    app: metrics-server
     dependsOn: []
     vars:
       cert_email: jeff@ellin.net
@@ -30,6 +33,7 @@ spec:
       zone_id: ZM4W2IR7IZJ3M
       external_dns_txt_id: mixeddisk
   - name: contour
+    app: contour
     dependsOn:
     - name: metallb-config
     vars:
@@ -38,6 +42,7 @@ spec:
       zone_id: ZM4W2IR7IZJ3M
       external_dns_txt_id: mixeddisk
   - name: cert-manager
+    app: cert-manager
     dependsOn: []
     vars:
       cert_email: jeff@ellin.net
@@ -45,6 +50,7 @@ spec:
       zone_id: ZM4W2IR7IZJ3M
       external_dns_txt_id: mixeddisk
   - name: cluster-issuers
+    app: cluster-issuers
     dependsOn:
     - name: cert-manager
     vars:
@@ -53,6 +59,7 @@ spec:
       zone_id: ZM4W2IR7IZJ3M
       external_dns_txt_id: mixeddisk
   - name: external-dns
+    app: external-dns
     dependsOn: []
     vars:
       cert_email: jeff@ellin.net
@@ -60,6 +67,7 @@ spec:
       zone_id: ZM4W2IR7IZJ3M
       external_dns_txt_id: mixeddisk
   - name: hello-nginx
+    app: hello-nginx
     dependsOn:
     - name: contour
     - name: cluster-issuers
@@ -82,7 +90,7 @@ spec:
       timeout: 20m   # >= HelmRelease install timeout (15m): a slow image pull must not fail the Kustomization first (F20)
       prune: true
       wait: true
-      path: ./apps/<< inputs.name >>
+      path: ./apps/<< inputs.app >>
       sourceRef: {kind: GitRepository, name: flux-system}
       dependsOn: << inputs.dependsOn | toJson >>
       postBuild:
