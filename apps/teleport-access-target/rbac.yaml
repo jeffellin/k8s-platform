@@ -39,3 +39,18 @@ metadata: {name: teleport-demo-deployer, namespace: "${teleport_namespace}"}
 roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: edit}
 subjects:
   - {apiGroup: rbac.authorization.k8s.io, kind: Group, name: "${teleport_demo}:deployer"}
+---
+# Argo CD lists EVERY resource type in the namespaces it manages, custom resources included, which `edit` does not cover.
+# Read only, and bound in the one namespace.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: {name: teleport-demo-deployer-read}
+rules:
+  - {apiGroups: ["*"], resources: ["*"], verbs: [get, list, watch]}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: teleport-demo-deployer-read, namespace: "${teleport_namespace}"}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: teleport-demo-deployer-read}
+subjects:
+  - {apiGroup: rbac.authorization.k8s.io, kind: Group, name: "${teleport_demo}:deployer"}
