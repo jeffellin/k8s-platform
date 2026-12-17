@@ -1,7 +1,0 @@
-# Argo CD is installed by hand in this namespace. Never prune it: deleting the namespace would delete Argo CD.
-apiVersion: v1
-kind: Namespace
-metadata:
-  name: argocd
-  annotations:
-    kustomize.toolkit.fluxcd.io/prune: disabled

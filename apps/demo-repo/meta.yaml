@@ -1,0 +1,2 @@
+namespace: flux-system
+dependsOn: []   # add per cluster in clusters.yaml (e.g. the Teleport cluster's demo needs the operator: dependsOn: [teleport])

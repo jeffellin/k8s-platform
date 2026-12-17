@@ -1,10 +1,9 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
+# Platform only: platform roles and Access List, and the join tokens of the Teleport agents this repo installs.
+# Demo roles, bots and users live in the demo repos (for the gitops demo: argo-deployment/teleport-server).
 resources:
-  - roles-gitops.yaml
   - roles-platform.yaml
   - access-lists.yaml
-  - users-test.yaml
   - token-lab-demo.yaml
   - token-gitops-target.yaml
-  - bot-gitops-argocd.yaml

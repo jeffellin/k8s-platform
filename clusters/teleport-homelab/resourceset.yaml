@@ -7,6 +7,7 @@ metadata:
 spec:
   inputs:
   - name: metallb
+    app: metallb
     dependsOn: []
     vars:
       cert_email: jeff@ellin.net
@@ -14,6 +15,7 @@ spec:
       zone_id: ZM4W2IR7IZJ3M
       external_dns_txt_id: teleport-homelab
   - name: metallb-config
+    app: metallb-config
     dependsOn:
     - name: metallb
     vars:
@@ -23,6 +25,7 @@ spec:
       external_dns_txt_id: teleport-homelab
       metal_lb_address_pool: 192.168.11.45-192.168.11.54
   - name: longhorn
+    app: longhorn
     dependsOn: []
     vars:
       cert_email: jeff@ellin.net
@@ -31,6 +34,7 @@ spec:
       external_dns_txt_id: teleport-homelab
       longhorn_replicas: '2'
   - name: metrics-server
+    app: metrics-server
     dependsOn: []
     vars:
       cert_email: jeff@ellin.net
@@ -38,6 +42,7 @@ spec:
       zone_id: ZM4W2IR7IZJ3M
       external_dns_txt_id: teleport-homelab
   - name: contour
+    app: contour
     dependsOn:
     - name: metallb-config
     vars:
@@ -46,6 +51,7 @@ spec:
       zone_id: ZM4W2IR7IZJ3M
       external_dns_txt_id: teleport-homelab
   - name: cert-manager
+    app: cert-manager
     dependsOn: []
     vars:
       cert_email: jeff@ellin.net
@@ -53,6 +59,7 @@ spec:
       zone_id: ZM4W2IR7IZJ3M
       external_dns_txt_id: teleport-homelab
   - name: cluster-issuers
+    app: cluster-issuers
     dependsOn:
     - name: cert-manager
     vars:
@@ -61,6 +68,7 @@ spec:
       zone_id: ZM4W2IR7IZJ3M
       external_dns_txt_id: teleport-homelab
   - name: external-dns
+    app: external-dns
     dependsOn: []
     vars:
       cert_email: jeff@ellin.net
@@ -68,6 +76,7 @@ spec:
       zone_id: ZM4W2IR7IZJ3M
       external_dns_txt_id: teleport-homelab
   - name: hello-nginx
+    app: hello-nginx
     dependsOn:
     - name: contour
     - name: cluster-issuers
@@ -79,6 +88,7 @@ spec:
       external_dns_txt_id: teleport-homelab
       hello_host: hello-teleport-homelab.ellin.net
   - name: teleport
+    app: teleport
     dependsOn:
     - name: cluster-issuers
     - name: longhorn
@@ -90,6 +100,7 @@ spec:
       teleport_host: tk710.ellin.net
       teleport_enterprise: 'true'
   - name: teleport-rbac
+    app: teleport-rbac
     dependsOn:
     - name: teleport
     vars:
@@ -97,6 +108,19 @@ spec:
       aws_region: us-east-1
       zone_id: ZM4W2IR7IZJ3M
       external_dns_txt_id: teleport-homelab
+  - name: demo-gitops
+    app: demo-repo
+    dependsOn:
+    - name: teleport
+    vars:
+      cert_email: jeff@ellin.net
+      aws_region: us-east-1
+      zone_id: ZM4W2IR7IZJ3M
+      external_dns_txt_id: teleport-homelab
+      demo_name: gitops
+      demo_repo_url: https://git.ellin.net/teleport-demos/argo-deployment.git
+      demo_repo_branch: main
+      demo_repo_path: teleport-server
   resourcesTemplate: |
     apiVersion: kustomize.toolkit.fluxcd.io/v1
     kind: Kustomization
@@ -109,7 +133,7 @@ spec:
       timeout: 20m   # >= HelmRelease install timeout (15m): a slow image pull must not fail the Kustomization first (F20)
       prune: true
       wait: true
-      path: ./apps/<< inputs.name >>
+      path: ./apps/<< inputs.app >>
       sourceRef: {kind: GitRepository, name: flux-system}
       dependsOn: << inputs.dependsOn | toJson >>
       postBuild:

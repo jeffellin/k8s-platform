@@ -7,6 +7,7 @@ metadata:
 spec:
   inputs:
   - name: metallb
+    app: metallb
     dependsOn: []
     vars:
       cert_email: jeff@ellin.net
@@ -15,6 +16,7 @@ spec:
       external_dns_txt_id: gitops-target
       metallb_ignore_exclude_lb: 'true'
   - name: metallb-config
+    app: metallb-config
     dependsOn:
     - name: metallb
     vars:
@@ -24,6 +26,7 @@ spec:
       external_dns_txt_id: gitops-target
       metal_lb_address_pool: 192.168.11.65-192.168.11.74
   - name: metrics-server
+    app: metrics-server
     dependsOn: []
     vars:
       cert_email: jeff@ellin.net
@@ -31,6 +34,7 @@ spec:
       zone_id: ZM4W2IR7IZJ3M
       external_dns_txt_id: gitops-target
   - name: contour
+    app: contour
     dependsOn:
     - name: metallb-config
     vars:
@@ -39,6 +43,7 @@ spec:
       zone_id: ZM4W2IR7IZJ3M
       external_dns_txt_id: gitops-target
   - name: cert-manager
+    app: cert-manager
     dependsOn: []
     vars:
       cert_email: jeff@ellin.net
@@ -46,6 +51,7 @@ spec:
       zone_id: ZM4W2IR7IZJ3M
       external_dns_txt_id: gitops-target
   - name: cluster-issuers
+    app: cluster-issuers
     dependsOn:
     - name: cert-manager
     vars:
@@ -54,6 +60,7 @@ spec:
       zone_id: ZM4W2IR7IZJ3M
       external_dns_txt_id: gitops-target
   - name: external-dns
+    app: external-dns
     dependsOn: []
     vars:
       cert_email: jeff@ellin.net
@@ -61,6 +68,7 @@ spec:
       zone_id: ZM4W2IR7IZJ3M
       external_dns_txt_id: gitops-target
   - name: hello-nginx
+    app: hello-nginx
     dependsOn:
     - name: contour
     - name: cluster-issuers
@@ -72,6 +80,7 @@ spec:
       external_dns_txt_id: gitops-target
       hello_host: hello-gitops-target.ellin.net
   - name: teleport-kube-agent
+    app: teleport-kube-agent
     dependsOn: []
     vars:
       cert_email: jeff@ellin.net
@@ -81,15 +90,18 @@ spec:
       teleport_kube_cluster: gitops-target
       teleport_demo: gitops
       teleport_function: target
-  - name: teleport-access-target
+  - name: demo-gitops
+    app: demo-repo
     dependsOn: []
     vars:
       cert_email: jeff@ellin.net
       aws_region: us-east-1
       zone_id: ZM4W2IR7IZJ3M
       external_dns_txt_id: gitops-target
-      teleport_demo: gitops
-      teleport_namespace: gitops-app
+      demo_name: gitops
+      demo_repo_url: https://git.ellin.net/teleport-demos/argo-deployment.git
+      demo_repo_branch: main
+      demo_repo_path: target-cluster
   resourcesTemplate: |
     apiVersion: kustomize.toolkit.fluxcd.io/v1
     kind: Kustomization
@@ -102,7 +114,7 @@ spec:
       timeout: 20m   # >= HelmRelease install timeout (15m): a slow image pull must not fail the Kustomization first (F20)
       prune: true
       wait: true
-      path: ./apps/<< inputs.name >>
+      path: ./apps/<< inputs.app >>
       sourceRef: {kind: GitRepository, name: flux-system}
       dependsOn: << inputs.dependsOn | toJson >>
       postBuild:
