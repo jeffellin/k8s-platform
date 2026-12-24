@@ -113,6 +113,25 @@ spec:
       aws_region: us-east-1
       zone_id: ZM4W2IR7IZJ3M
       external_dns_txt_id: lab-manager
+  - name: crossplane-linuxvm
+    app: crossplane-linuxvm
+    dependsOn:
+    - name: crossplane-config
+    - name: crossplane-environment
+    vars:
+      cert_email: jeff@ellin.net
+      aws_region: us-east-1
+      zone_id: ZM4W2IR7IZJ3M
+      external_dns_txt_id: lab-manager
+  - name: linux-vms
+    app: linux-vms
+    dependsOn:
+    - name: crossplane-linuxvm
+    vars:
+      cert_email: jeff@ellin.net
+      aws_region: us-east-1
+      zone_id: ZM4W2IR7IZJ3M
+      external_dns_txt_id: lab-manager
   - name: talos-clusters
     app: talos-clusters
     dependsOn:

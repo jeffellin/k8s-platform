@@ -20,6 +20,7 @@ data:
       pve:
         storage: local-lvm
         bridge: vmbr1
+        linuxTemplate: 9001          # LinuxVM default: Ubuntu cloud-init template ON THIS NODE (spec.templateId overrides)
         templates:
           v1.14.8: 9103
           v1.14.6: 9101
@@ -27,6 +28,7 @@ data:
       pve2:
         storage: truenas-fast-storage   # must be shared: Proxmox rejects a cross-node clone (template is owned by pve) onto local-lvm
         bridge: vmbr1                   # verified: vmbr1 on pve2 has the VLAN 10 uplink (nic0.10)
+        # linuxTemplate: <id>           # LinuxVM template on pve2: set when one exists. Until then pass spec.templateId (+ spec.templateNode if it lives on another node and the storage is shared).
         templates:
           v1.14.8: 9104          # full clone of 9103 on shared storage (owned by node pve)
           v1.14.5: 9102          # full clone of 9100 on shared storage (owned by node pve; TEMPLATE_NODE defaults to pve)
@@ -42,6 +44,16 @@ data:
     dataDiskGiB: 50
     cloudInitStorage: cloud-init-shared   # shared LVM on iSCSI (1G LUN, VG vg-cloudinit): keeps VMs migratable. Per node: nodes.<n>.cloudInitStorage; per cluster: spec.cloudInitStorage. (Proxmox cannot write the cloud-init ISO to the truenasplugin LUN, hence a separate storage.)
     cloneType: linked            # linked | full (per cluster: spec.cloneType). Linked clones need a template on the target storage; otherwise the clone Job falls back to full.
+  linux:                         # LinuxVM defaults (apps/crossplane-linuxvm). Template: spec.templateId, else nodes.<n>.linuxTemplate, else linux.defaultTemplate.
+    username: ubuntu
+    sshPublicKeys:               # authorized keys for the VM user (public keys are not secret). spec.sshPublicKeys overrides. Key auth only, no password.
+    - "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINkjysNiKjUjjk6KSgGWKEekhXAdQBfV3m+ub6k18LTT"
+    cores: 2
+    memoryMiB: 4096
+    diskGiB: 50                  # system disk (scsi0); the template disk is grown to this size, never shrunk
+    defaultTemplate: null        # optional fallback template ID for nodes without linuxTemplate
+    baseTags: [linux, crossplane]   # always applied; spec.tags are added (Ansible's Proxmox inventory groups on these)
+    cloneType: full              # linked | full
   talos:
     version: v1.14.5
     schematic: 88d1f7a5c4f1d3aba7df787c448c1d3d008ed29cfb34af53fa0df4336a56040b

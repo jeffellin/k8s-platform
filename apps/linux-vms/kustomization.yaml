@@ -1,0 +1,7 @@
+# LinuxVM XRs, one file per VM; enabled on lab-manager only.
+# Allocate IP first: curl -X POST -H "Authorization: Bearer homelab" -H 'Content-Type: application/json' https://ip.ellin.net/api/networks/2/allocate -d '{"type":"vm","name":"<name>","vm_id":<derived>,"pve_node":"<node>","managed_by":"crossplane"}'
+# Teardown: kubectl annotate linuxvm <name> platform.ellin.net/teardown=true, wait for PHASE=TornDown, delete the object/file, DELETE /api/assignments/:id.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+- linux-sample.yaml

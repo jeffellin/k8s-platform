@@ -1,0 +1,27 @@
+# A LinuxVM can only be deleted after teardown (phase TornDown) or with an explicit keep-vm override.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata: {name: linuxvms-delete-protection}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+    - apiGroups: [platform.ellin.net]
+      apiVersions: ["*"]
+      operations: [DELETE]
+      resources: [linuxvms]
+  validations:
+  - expression: >-
+      (has(oldObject.status) && has(oldObject.status.phase) && oldObject.status.phase == 'TornDown') ||
+      (has(oldObject.metadata.annotations) && 'platform.ellin.net/allow-delete' in oldObject.metadata.annotations &&
+       oldObject.metadata.annotations['platform.ellin.net/allow-delete'] == 'keep-vm')
+    messageExpression: >-
+      'refusing to delete LinuxVM ' + oldObject.metadata.name + ': kubectl annotate linuxvm ' + oldObject.metadata.name +
+      ' platform.ellin.net/teardown=true and wait for PHASE=TornDown (destroys the VM), or set platform.ellin.net/allow-delete=keep-vm to keep the VM'
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata: {name: linuxvms-delete-protection}
+spec:
+  policyName: linuxvms-delete-protection
+  validationActions: [Deny]
