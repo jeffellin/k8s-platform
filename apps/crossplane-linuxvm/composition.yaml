@@ -86,7 +86,7 @@ spec:
               started: true
               stopOnDestroy: true
               agent: [{enabled: true, timeout: 5m}]
-              cpu: [{cores: {{ $xr.spec.cpu | default $lx.cores }}, type: x86-64-v2-AES}]
+              cpu: [{cores: {{ $xr.spec.cpu | default $lx.cores }}, sockets: {{ $xr.spec.sockets | default $lx.sockets | default 1 }}, type: {{ $xr.spec.cpuType | default $lx.cpuType | default "x86-64-v2-AES" | quote }}}]
               memory: [{dedicated: {{ $xr.spec.memoryMiB | default $lx.memoryMiB }}}]
               disk: [{datastoreId: {{ $storage | quote }}, interface: scsi0, size: {{ $xr.spec.diskGiB | default $lx.diskGiB }}}]
               networkDevice: [{bridge: {{ $bridge | quote }}, model: virtio}]
