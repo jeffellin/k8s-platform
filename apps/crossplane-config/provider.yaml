@@ -31,3 +31,10 @@ metadata: {name: provider-kubernetes-cluster-admin}
 roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: cluster-admin}
 subjects:
   - {kind: ServiceAccount, name: provider-kubernetes, namespace: crossplane-system}
+---
+# Proxmox VMs as managed resources (LinuxVM). Community provider generated from the bpg Terraform provider.
+apiVersion: pkg.crossplane.io/v1
+kind: Provider
+metadata: {name: provider-proxmox-bpg}
+spec:
+  package: xpkg.upbound.io/valkiriaaquaticamendi/provider-proxmox-bpg:v1.28.0

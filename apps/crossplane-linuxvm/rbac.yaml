@@ -1,6 +1,0 @@
-# ServiceAccount for the LinuxVM create/destroy Jobs. They only call the Proxmox API (token from envFrom, scripts from a ConfigMap),
-# so it has no Role: no Kubernetes API access.
-apiVersion: v1
-kind: ServiceAccount
-metadata: {name: linux-vm, namespace: talos-automation}
-automountServiceAccountToken: false
