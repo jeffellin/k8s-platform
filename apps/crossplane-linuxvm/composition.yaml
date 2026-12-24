@@ -31,6 +31,7 @@ spec:
           {{- $px := $env.proxmox -}}
           {{- $lx := $env.linux -}}
           {{- $name := $xr.metadata.name -}}
+          {{- $adopt := eq (toString (dig "spec" "adopt" false $xr)) "true" -}}
           {{- $teardown := eq (dig "metadata" "annotations" "platform.ellin.net/teardown" "" $xr) "true" -}}
           {{- $ipo := splitList "." $xr.spec.network.ip -}}
           {{- $vmid := printf "%d%03d" (index $ipo 2 | atoi) (index $ipo 3 | atoi) -}}
@@ -40,13 +41,13 @@ spec:
           {{- $storage := $xr.spec.storage | default $cfg.storage -}}
           {{- if not $storage }}{{ fail (printf "node %s is not in the EnvironmentConfig: set spec.storage (and spec.templateId)" $node) }}{{ end -}}
           {{- $tmpl := $xr.spec.templateId | default $cfg.linuxTemplate | default $lx.defaultTemplate -}}
-          {{- if not $tmpl }}{{ fail (printf "no Linux template for node %s: set spec.templateId, nodes.%s.linuxTemplate or linux.defaultTemplate in the EnvironmentConfig" $node $node) }}{{ end -}}
+          {{- if and (not $tmpl) (not $adopt) }}{{ fail (printf "no Linux template for node %s: set spec.templateId, nodes.%s.linuxTemplate or linux.defaultTemplate in the EnvironmentConfig" $node $node) }}{{ end -}}
           {{- $tnode := $xr.spec.templateNode | default $cfg.linuxTemplateNode | default $node -}}
           {{- if and (ne $tnode $node) (not (has $storage ($px.sharedStorages | default list))) }}{{ fail (printf "template is on %s but the VM goes to %s on storage %s, which is not shared (shared: %s)" $tnode $node $storage (join ", " ($px.sharedStorages | default list))) }}{{ end -}}
           {{- $bridge := $xr.spec.bridge | default $cfg.bridge | default "vmbr1" -}}
           {{- $tags := join ";" (uniq (sortAlpha (concat ($lx.baseTags | default (list "linux" "crossplane")) ($xr.spec.tags | default list) (list $name)))) -}}
           {{- $keys := $xr.spec.sshPublicKeys | default $lx.sshPublicKeys | default list -}}
-          {{- if not $keys }}{{ fail "no SSH public key: set linux.sshPublicKeys in the EnvironmentConfig or spec.sshPublicKeys" }}{{ end -}}
+          {{- if and (not $keys) (not $adopt) }}{{ fail "no SSH public key: set linux.sshPublicKeys in the EnvironmentConfig or spec.sshPublicKeys" }}{{ end -}}
           {{- $obs := (index ($.observed.resources | default dict) "vm") | default dict -}}
           {{- $conds := dict -}}
           {{- range (dig "resource" "status" "conditions" list $obs) }}{{ $_ := set $conds .type . }}{{ end -}}
@@ -62,10 +63,11 @@ spec:
             name: {{ $name }}
             annotations:
               gotemplating.fn.crossplane.io/composition-resource-name: vm
+              crossplane.io/external-name: {{ $vmid | quote }}   # the Proxmox VM ID; how the provider finds an existing VM
               gotemplating.fn.crossplane.io/ready: {{ if $ready }}"True"{{ else }}"False"{{ end }}
           spec:
             providerConfigRef: {kind: ClusterProviderConfig, name: default}
-            managementPolicies: [Observe, Create, Update{{ if $teardown }}, Delete{{ end }}]
+            managementPolicies: [Observe{{ if not $adopt }}, Create, Update{{ end }}{{ if $teardown }}, Delete{{ end }}]   # spec.adopt: read the existing VM only, change nothing
             forProvider:
               name: {{ $name }}
               description: Managed by Crossplane
@@ -81,6 +83,7 @@ spec:
               memory: [{dedicated: {{ $xr.spec.memoryMiB | default $lx.memoryMiB }}}]
               disk: [{datastoreId: {{ $storage | quote }}, interface: scsi0, size: {{ $xr.spec.diskGiB | default $lx.diskGiB }}}]
               networkDevice: [{bridge: {{ $bridge | quote }}, model: virtio}]
+            {{- if not $adopt }}
             initProvider:                # used at creation only; later changes are ignored
               clone:
               - vmId: {{ $tmpl }}
@@ -96,6 +99,7 @@ spec:
                 dns: [{servers: [{{ $env.network.dns | quote }}], domain: {{ $env.network.searchDomain | quote }}}]
                 ipConfig: [{ipv4: [{address: {{ printf "%s/%v" $xr.spec.network.ip $env.network.prefix | quote }}, gateway: {{ $env.network.gateway | quote }}}]}]
                 userAccount: [{username: {{ $xr.spec.username | default $lx.username | default "ubuntu" | quote }}, keys: {{ $keys | toJson }}}]
+            {{- end }}
           {{- end }}
           ---
           apiVersion: meta.gotemplating.fn.crossplane.io/v1alpha1
@@ -110,7 +114,10 @@ spec:
             node: {{ $node }}
             storage: {{ $storage }}
             vmid: {{ $vmid }}
+            {{- if $tmpl }}
             templateId: {{ $tmpl }}
+            {{- end }}
+            adopt: {{ $adopt }}
             tags: {{ $tags | quote }}
   - step: ready
     functionRef: {name: function-auto-ready}

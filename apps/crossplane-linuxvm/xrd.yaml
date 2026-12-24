@@ -31,6 +31,7 @@ spec:
                 maxLength: 64
                 pattern: '^[A-Za-z0-9][A-Za-z0-9._-]*$'
                 description: "Proxmox storage ID for the system disk (default: the node's storage in the EnvironmentConfig). Must exist on the node."
+              adopt: {type: boolean, default: false, description: "Take over an EXISTING VM (VM ID derived from network.ip, on spec.node) without creating or changing anything: the provider only observes it (managementPolicies: Observe). Compare the observed VM with this spec, then set adopt: false to let Crossplane manage it (that enables Create and Update: differing cpu, memory, disk size, bridge or tags are then applied, and cpu/memory changes reboot the VM). Needs no template or SSH key. To stop managing an adopted VM WITHOUT destroying it, annotate the XR platform.ellin.net/allow-delete=keep-vm and delete it; the teardown annotation destroys the VM."}
               templateId: {type: integer, minimum: 100, description: "Template VM ID to clone. Default: the node's linuxTemplate in the EnvironmentConfig, then linux.defaultTemplate."}
               templateNode: {type: string, description: "Node that holds the template (default: the target node). A template on another node needs a shared storage."}
               bridge: {type: string, pattern: '^vmbr[0-9]+$', description: "Bridge (default: the node's bridge, else vmbr1)."}
@@ -67,3 +68,4 @@ spec:
               vmid: {type: integer}
               templateId: {type: integer}
               tags: {type: string}
+              adopt: {type: boolean}
