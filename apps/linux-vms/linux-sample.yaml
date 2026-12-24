@@ -1,0 +1,15 @@
+# Sample LinuxVM: Ubuntu cloud-init VM on node pve, storage local-lvm. IP/VM ID from ip-manager (assignment id 81: 192.168.10.58 -> VM 10058).
+# Teardown: kubectl annotate linuxvm linux-sample platform.ellin.net/teardown=true, wait for PHASE=TornDown, delete this file,
+# then curl -X DELETE -H "Authorization: Bearer homelab" https://ip.ellin.net/api/assignments/81
+apiVersion: platform.ellin.net/v1alpha1
+kind: LinuxVM
+metadata: {name: linux-sample, namespace: default}
+spec:
+  node: pve
+  storage: local-lvm
+  # templateId: 9001        # default: nodes.pve.linuxTemplate (9001) in the EnvironmentConfig
+  cpu: 2
+  memoryMiB: 4096
+  diskGiB: 50
+  tags: [sample, ansible-demo]   # Ansible groups on these, plus linux, crossplane and linux-sample
+  network: {ip: 192.168.10.58}

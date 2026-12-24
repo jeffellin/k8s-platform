@@ -1,5 +1,6 @@
-# LinuxVM: one create Job (provider-kubernetes Object) per XR; annotation platform.ellin.net/teardown=true swaps it for a destroy Job
-# (phase TearingDown -> TornDown). Deletion is guarded by delete-protection.yaml. Status: phase + condition VMReady.
+# LinuxVM: one EnvironmentVM managed resource (provider-proxmox-bpg) per XR, so cpu/memory/disk/node changes are reconciled.
+# The VM is only destroyed by annotation platform.ellin.net/teardown=true (phase TearingDown -> TornDown): the managed
+# resource has no Delete policy until then. Deletion of the XR is guarded by delete-protection.yaml. Status: phase + condition VMReady.
 apiVersion: apiextensions.crossplane.io/v1
 kind: Composition
 metadata:
@@ -30,8 +31,6 @@ spec:
           {{- $px := $env.proxmox -}}
           {{- $lx := $env.linux -}}
           {{- $name := $xr.metadata.name -}}
-          {{- /* Job pod templates are immutable: bump $rev when a Job spec changes (scripts are idempotent). */ -}}
-          {{- $rev := "r1" -}}
           {{- $teardown := eq (dig "metadata" "annotations" "platform.ellin.net/teardown" "" $xr) "true" -}}
           {{- $ipo := splitList "." $xr.spec.network.ip -}}
           {{- $vmid := printf "%d%03d" (index $ipo 2 | atoi) (index $ipo 3 | atoi) -}}
@@ -48,88 +47,66 @@ spec:
           {{- $tags := join ";" (uniq (sortAlpha (concat ($lx.baseTags | default (list "linux" "crossplane")) ($xr.spec.tags | default list) (list $name)))) -}}
           {{- $keys := $xr.spec.sshPublicKeys | default $lx.sshPublicKeys | default list -}}
           {{- if not $keys }}{{ fail "no SSH public key: set linux.sshPublicKeys in the EnvironmentConfig or spec.sshPublicKeys" }}{{ end -}}
-          {{- $obsName := ternary (printf "teardown-%s-%s" $name $rev) (printf "vm-%s-%s" $name $rev) $teardown -}}
-          {{- $obs := (index ($.observed.resources | default dict) $obsName) | default dict -}}
-          {{- $done := gt (int (dig "resource" "status" "atProvider" "manifest" "status" "succeeded" 0 $obs)) 0 -}}
-          {{- $failed := gt (int (dig "resource" "status" "atProvider" "manifest" "status" "failed" 0 $obs)) 0 -}}
-          apiVersion: kubernetes.m.crossplane.io/v1alpha1
-          kind: Object
+          {{- $obs := (index ($.observed.resources | default dict) "vm") | default dict -}}
+          {{- $conds := dict -}}
+          {{- range (dig "resource" "status" "conditions" list $obs) }}{{ $_ := set $conds .type . }}{{ end -}}
+          {{- $ready := eq (dig "Ready" "status" "" $conds) "True" -}}
+          {{- $failed := or (eq (dig "Synced" "status" "" $conds) "False") (eq (dig "LastAsyncOperation" "status" "" $conds) "False") -}}
+          {{- /* Teardown is two passes: first add the Delete policy, then, once the cluster shows it, stop rendering the VM. */ -}}
+          {{- $deletable := has "Delete" (dig "resource" "spec" "managementPolicies" list $obs) -}}
+          {{- $gone := and $teardown (not $obs) -}}
+          {{- if not (and $teardown (or $gone $deletable)) }}
+          apiVersion: virtualenvironmentvm.proxmoxbpg.m.crossplane.io/v1alpha1
+          kind: EnvironmentVM
           metadata:
-            name: {{ $obsName }}
+            name: {{ $name }}
             annotations:
-              gotemplating.fn.crossplane.io/composition-resource-name: {{ $obsName }}
-              gotemplating.fn.crossplane.io/ready: {{ if $done }}"True"{{ else }}"False"{{ end }}
+              gotemplating.fn.crossplane.io/composition-resource-name: vm
+              gotemplating.fn.crossplane.io/ready: {{ if $ready }}"True"{{ else }}"False"{{ end }}
           spec:
             providerConfigRef: {kind: ClusterProviderConfig, name: default}
+            managementPolicies: [Observe, Create, Update{{ if $teardown }}, Delete{{ end }}]
             forProvider:
-              manifest:
-                apiVersion: batch/v1
-                kind: Job
-                metadata:
-                  name: {{ $obsName }}
-                  namespace: talos-automation
-                  labels: {platform.ellin.net/linuxvm: {{ $name }}}
-                spec:
-                  backoffLimit: {{ if $teardown }}1{{ else }}3{{ end }}
-                  activeDeadlineSeconds: 1800
-                  template:
-                    spec:
-                      serviceAccountName: linux-vm
-                      restartPolicy: Never
-                      securityContext:
-                        runAsNonRoot: true
-                        runAsUser: 10001
-                        seccompProfile: {type: RuntimeDefault}
-                      containers:
-                      - name: {{ if $teardown }}destroy{{ else }}create{{ end }}
-                        image: {{ $env.talos.image }}
-                        imagePullPolicy: Always
-                        command: [bash, /scripts/{{ if $teardown }}destroy{{ else }}create{{ end }}-linux-vm.sh]
-                        env:
-                        - {name: NAME, value: {{ $name | quote }}}
-                        - {name: VMID, value: {{ $vmid | quote }}}
-                        - {name: PVE_ENDPOINT, value: {{ $px.endpoint | quote }}}
-                        - {name: PVE_INSECURE, value: {{ if $px.insecureTLS }}"1"{{ else }}"0"{{ end }}}
-                        - {name: HOME, value: /tmp}
-                        {{- if not $teardown }}
-                        - {name: IP, value: {{ $xr.spec.network.ip | quote }}}
-                        - {name: PREFIX, value: {{ $env.network.prefix | quote }}}
-                        - {name: GATEWAY, value: {{ $env.network.gateway | quote }}}
-                        - {name: NAMESERVER, value: {{ $env.network.dns | quote }}}
-                        - {name: SEARCHDOMAIN, value: {{ $env.network.searchDomain | quote }}}
-                        - {name: TARGET_NODE, value: {{ $node | quote }}}
-                        - {name: STORAGE, value: {{ $storage | quote }}}
-                        - {name: TEMPLATE_ID, value: {{ $tmpl | quote }}}
-                        - {name: TEMPLATE_NODE, value: {{ $tnode | quote }}}
-                        - {name: BRIDGE, value: {{ $bridge | quote }}}
-                        - {name: CLONE_TYPE, value: {{ $xr.spec.cloneType | default $lx.cloneType | default "full" | quote }}}
-                        - {name: CORES, value: {{ $xr.spec.cpu | default $lx.cores | quote }}}
-                        - {name: MEMORY_MIB, value: {{ $xr.spec.memoryMiB | default $lx.memoryMiB | quote }}}
-                        - {name: DISK_GIB, value: {{ $xr.spec.diskGiB | default $lx.diskGiB | quote }}}
-                        - {name: USERNAME, value: {{ $xr.spec.username | default $lx.username | default "ubuntu" | quote }}}
-                        - {name: TAGS, value: {{ $tags | quote }}}
-                        - {name: SSH_KEYS, value: {{ join "\n" $keys | quote }}}
-                        {{- end }}
-                        envFrom:
-                        - secretRef: {name: {{ $px.tokenSecretRef.name }}}
-                        securityContext:
-                          allowPrivilegeEscalation: false
-                          capabilities: {drop: [ALL]}
-                        volumeMounts:
-                        - {name: scripts, mountPath: /scripts}
-                      volumes:
-                      - name: scripts
-                        configMap: {name: linux-vm}
+              name: {{ $name }}
+              description: Managed by Crossplane
+              nodeName: {{ $node | quote }}
+              vmId: {{ $vmid | atoi }}
+              tags: {{ splitList ";" $tags | toJson }}
+              migrate: true              # a changed spec.node migrates the VM
+              rebootAfterUpdate: true    # changes that need a reboot (cpu, memory) reboot the VM
+              started: true
+              stopOnDestroy: true
+              agent: [{enabled: true, timeout: 5m}]
+              cpu: [{cores: {{ $xr.spec.cpu | default $lx.cores }}, type: x86-64-v2-AES}]
+              memory: [{dedicated: {{ $xr.spec.memoryMiB | default $lx.memoryMiB }}}]
+              disk: [{datastoreId: {{ $storage | quote }}, interface: scsi0, size: {{ $xr.spec.diskGiB | default $lx.diskGiB }}}]
+              networkDevice: [{bridge: {{ $bridge | quote }}, model: virtio}]
+            initProvider:                # used at creation only; later changes are ignored
+              clone:
+              - vmId: {{ $tmpl }}
+                nodeName: {{ $tnode | quote }}
+                {{- if eq ($xr.spec.cloneType | default $lx.cloneType | default "full") "linked" }}
+                full: false
+                {{- else }}
+                full: true
+                datastoreId: {{ $storage | quote }}
+                {{- end }}
+              initialization:
+              - datastoreId: {{ $storage | quote }}
+                dns: [{servers: [{{ $env.network.dns | quote }}], domain: {{ $env.network.searchDomain | quote }}}]
+                ipConfig: [{ipv4: [{address: {{ printf "%s/%v" $xr.spec.network.ip $env.network.prefix | quote }}, gateway: {{ $env.network.gateway | quote }}}]}]
+                userAccount: [{username: {{ $xr.spec.username | default $lx.username | default "ubuntu" | quote }}, keys: {{ $keys | toJson }}}]
+          {{- end }}
           ---
           apiVersion: meta.gotemplating.fn.crossplane.io/v1alpha1
           kind: ClaimConditions
           conditions:
-          - {type: VMReady, status: {{ if and $done (not $teardown) }}"True"{{ else }}"False"{{ end }}, reason: {{ if $teardown }}{{ if $done }}TornDown{{ else }}TearingDown{{ end }}{{ else if $done }}VMCreated{{ else if $failed }}CreateJobFailed, message: "read kubectl -n talos-automation logs job/vm-{{ $name }}-{{ $rev }}; delete that Job (not the Object) to retry"{{ else }}Creating{{ end }}, target: Composite}
+          - {type: VMReady, status: {{ if and $ready (not $teardown) }}"True"{{ else }}"False"{{ end }}, reason: {{ if $teardown }}{{ if $gone }}TornDown{{ else }}TearingDown{{ end }}{{ else if $failed }}ProviderError, message: "see kubectl describe environmentvm {{ $name }}"{{ else if $ready }}VMCreated{{ else }}Creating{{ end }}, target: Composite}
           ---
           apiVersion: platform.ellin.net/v1alpha1
           kind: LinuxVM
           status:
-            phase: {{ if $teardown }}{{ if $done }}TornDown{{ else }}TearingDown{{ end }}{{ else if $done }}Ready{{ else if $failed }}Failed{{ else }}Creating{{ end }}
+            phase: {{ if $teardown }}{{ if $gone }}TornDown{{ else }}TearingDown{{ end }}{{ else if $failed }}Failed{{ else if $ready }}Ready{{ else }}Creating{{ end }}
             node: {{ $node }}
             storage: {{ $storage }}
             vmid: {{ $vmid }}
