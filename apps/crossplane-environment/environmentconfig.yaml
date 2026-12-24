@@ -28,10 +28,12 @@ data:
       pve2:
         storage: truenas-fast-storage   # must be shared: Proxmox rejects a cross-node clone (template is owned by pve) onto local-lvm
         bridge: vmbr1                   # verified: vmbr1 on pve2 has the VLAN 10 uplink (nic0.10)
-        # linuxTemplate: <id>           # LinuxVM template on pve2: set when one exists. Until then pass spec.templateId (+ spec.templateNode if it lives on another node and the storage is shared).
+        linuxTemplate: 9003             # LinuxVM default: Ubuntu 24.04 cloud-init template on pve2 (disk on truenas-fast-storage)
         templates:
           v1.14.8: 9104          # full clone of 9103 on shared storage (owned by node pve)
           v1.14.5: 9102          # full clone of 9100 on shared storage (owned by node pve; TEMPLATE_NODE defaults to pve)
+      pve3:                             # LinuxVM only (no Talos templates here). No storage/bridge default yet: set spec.storage (and spec.bridge if not vmbr1) on each LinuxVM.
+        linuxTemplate: 9000             # ubuntu-noble-template on pve3
   network:
     prefix: 22                   # VLAN 10 = 192.168.8.0/22 (native on vmbr1, no VLAN tag)
     gateway: 192.168.10.1
