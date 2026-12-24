@@ -56,11 +56,26 @@ spec:
                   ip:
                     type: string
                     maxLength: 15
-                    pattern: '^192\.168\.(8|9|10|11)\.([0-9]{1,3})$'
-                    description: Get it from ip-manager (https://ip.ellin.net, network 2). VM ID is derived from it (192.168.10.57 -> 10057).
+                    pattern: '^192\.168\.(1|8|9|10|11)\.([0-9]{1,3})$'
+                    description: "Get it from ip-manager (https://ip.ellin.net). VLAN 10 (192.168.8-11.x, network 2): the VM ID is derived from it (192.168.10.57 -> 10057). Legacy 192.168.1.x (network 1, vmbr0): the VM ID is the last octet (192.168.1.152 -> 152) and network.gateway and network.prefix are required."
                     x-kubernetes-validations:
-                    - rule: "int(self.split('.')[2]) * 256 + int(self.split('.')[3]) < 2064 || int(self.split('.')[2]) * 256 + int(self.split('.')[3]) > 2610"
+                    - rule: "int(self.split('.')[2]) == 1 || int(self.split('.')[2]) * 256 + int(self.split('.')[3]) < 2064 || int(self.split('.')[2]) * 256 + int(self.split('.')[3]) > 2610"
                       message: "IP is inside the VLAN 10 DHCP range 192.168.8.16-192.168.10.50"
+                    - rule: "int(self.split('.')[2]) != 1 || int(self.split('.')[3]) < 40 || int(self.split('.')[3]) > 150"
+                      message: "IP is inside the legacy DHCP range 192.168.1.40-192.168.1.150"
+                  gateway:
+                    type: string
+                    maxLength: 15
+                    pattern: '^([0-9]{1,3}\.){3}[0-9]{1,3}$'
+                    description: "Gateway override (default: EnvironmentConfig network.gateway, the VLAN 10 gateway). Required for 192.168.1.x (192.168.1.1)."
+                  prefix:
+                    type: integer
+                    minimum: 8
+                    maximum: 30
+                    description: "Prefix length override (default: EnvironmentConfig network.prefix, 22 for VLAN 10). Required for 192.168.1.x (24)."
+                x-kubernetes-validations:
+                - rule: "self.ip.split('.')[2] != '1' || (has(self.gateway) && has(self.prefix))"
+                  message: "192.168.1.x (legacy network) needs network.gateway and network.prefix (192.168.1.1 and 24)"
           status:
             type: object
             properties:
