@@ -52,7 +52,7 @@ data:
     memoryMiB: 4096
     diskGiB: 50                  # system disk (scsi0); the template disk is grown to this size, never shrunk
     defaultTemplate: null        # optional fallback template ID for nodes without linuxTemplate
-    baseTags: [linux]            # always applied; spec.tags are added, nothing else (no VM-name tag). Ansible's Proxmox inventory groups on these
+    baseTags: [linux, crossplane]   # always applied; spec.tags are added, nothing else (no VM-name tag). Ansible's Proxmox inventory groups on these
     cloneType: full              # linked | full
   talos:
     version: v1.14.5
