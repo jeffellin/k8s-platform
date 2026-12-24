@@ -49,6 +49,7 @@ spec:
           {{- $keys := $xr.spec.sshPublicKeys | default $lx.sshPublicKeys | default list -}}
           {{- if and (not $keys) (not $adopt) }}{{ fail "no SSH public key: set linux.sshPublicKeys in the EnvironmentConfig or spec.sshPublicKeys" }}{{ end -}}
           {{- $obs := (index ($.observed.resources | default dict) "vm") | default dict -}}
+          {{- $ext := dig "resource" "metadata" "annotations" "crossplane.io/external-name" "" $obs -}}
           {{- $conds := dict -}}
           {{- range (dig "resource" "status" "conditions" list $obs) }}{{ $_ := set $conds .type . }}{{ end -}}
           {{- $ready := eq (dig "Ready" "status" "" $conds) "True" -}}
@@ -63,7 +64,13 @@ spec:
             name: {{ $name }}
             annotations:
               gotemplating.fn.crossplane.io/composition-resource-name: vm
-              crossplane.io/external-name: {{ $vmid | quote }}   # the Proxmox VM ID; how the provider finds an existing VM
+              {{- /* The bpg provider imports an existing VM by "node/vmid". Keep whatever external name the provider has already written (never fight it);
+                     only a fresh adopt, with nothing observed yet, sets node/vmid so the VM is found instead of cloned. */}}
+              {{- if $ext }}
+              crossplane.io/external-name: {{ $ext | quote }}
+              {{- else if $adopt }}
+              crossplane.io/external-name: {{ printf "%s/%s" $node $vmid | quote }}
+              {{- end }}
               gotemplating.fn.crossplane.io/ready: {{ if $ready }}"True"{{ else }}"False"{{ end }}
           spec:
             providerConfigRef: {kind: ClusterProviderConfig, name: default}
