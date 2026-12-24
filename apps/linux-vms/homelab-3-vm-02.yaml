@@ -1,7 +1,6 @@
 # Adopted from Terraform (homelab-3): VM 10054 on pve2. adopt: true = the provider only OBSERVES the VM, it creates and changes nothing.
-# Terraform gave this VM 2 sockets x 2 cores (4 vCPUs) and cpu type host; LinuxVM models a single socket and sets cpu type
-# x86-64-v2-AES. Do NOT set adopt: false until you have compared the observed VM (kubectl describe environmentvm homelab-3-vm-02)
-# with this spec: turning it off would change the CPU layout and type and reboot the VM.
+# Terraform gave this VM cpu type host; LinuxVM sets x86-64-v2-AES, so turning adopt off changes the CPU type (and reboots the VM).
+# Compare the observed VM (kubectl describe environmentvm homelab-3-vm-02) with this spec first.
 # Release without destroying: annotate platform.ellin.net/allow-delete=keep-vm and delete this object.
 apiVersion: platform.ellin.net/v1alpha1
 kind: LinuxVM
@@ -11,6 +10,7 @@ spec:
   node: pve2
   storage: truenas-fast-storage
   cpu: 2
+  sockets: 2                # Terraform gave this VM 2 sockets x 2 cores
   memoryMiB: 8192
   diskGiB: 256
   tags: [env_dev, tier_ssh, svc_teleport, svc_docker]
