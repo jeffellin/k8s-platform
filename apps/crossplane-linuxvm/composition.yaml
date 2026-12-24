@@ -1,0 +1,139 @@
+# LinuxVM: one create Job (provider-kubernetes Object) per XR; annotation platform.ellin.net/teardown=true swaps it for a destroy Job
+# (phase TearingDown -> TornDown). Deletion is guarded by delete-protection.yaml. Status: phase + condition VMReady.
+apiVersion: apiextensions.crossplane.io/v1
+kind: Composition
+metadata:
+  name: linuxvms.platform.ellin.net
+spec:
+  compositeTypeRef: {apiVersion: platform.ellin.net/v1alpha1, kind: LinuxVM}
+  mode: Pipeline
+  pipeline:
+  - step: environment
+    functionRef: {name: function-environment-configs}
+    input:
+      apiVersion: environmentconfigs.fn.crossplane.io/v1beta1
+      kind: Input
+      spec:
+        environmentConfigs:
+        - type: Reference
+          ref: {name: homelab}
+  - step: render
+    functionRef: {name: function-go-templating}
+    input:
+      apiVersion: gotemplating.fn.crossplane.io/v1beta1
+      kind: GoTemplate
+      source: Inline
+      inline:
+        template: |
+          {{- $xr := .observed.composite.resource -}}
+          {{- $env := index .context "apiextensions.crossplane.io/environment" -}}
+          {{- $px := $env.proxmox -}}
+          {{- $lx := $env.linux -}}
+          {{- $name := $xr.metadata.name -}}
+          {{- /* Job pod templates are immutable: bump $rev when a Job spec changes (scripts are idempotent). */ -}}
+          {{- $rev := "r1" -}}
+          {{- $teardown := eq (dig "metadata" "annotations" "platform.ellin.net/teardown" "" $xr) "true" -}}
+          {{- $ipo := splitList "." $xr.spec.network.ip -}}
+          {{- $vmid := printf "%d%03d" (index $ipo 2 | atoi) (index $ipo 3 | atoi) -}}
+          {{- /* placement: node = spec.node, else defaultNode. Nodes missing from the EnvironmentConfig are allowed (any PVE node) if the template ID and storage are given. */ -}}
+          {{- $node := $xr.spec.node | default $px.defaultNode -}}
+          {{- $cfg := (index ($px.nodes | default dict) $node) | default dict -}}
+          {{- $storage := $xr.spec.storage | default $cfg.storage -}}
+          {{- if not $storage }}{{ fail (printf "node %s is not in the EnvironmentConfig: set spec.storage (and spec.templateId)" $node) }}{{ end -}}
+          {{- $tmpl := $xr.spec.templateId | default $cfg.linuxTemplate | default $lx.defaultTemplate -}}
+          {{- if not $tmpl }}{{ fail (printf "no Linux template for node %s: set spec.templateId, nodes.%s.linuxTemplate or linux.defaultTemplate in the EnvironmentConfig" $node $node) }}{{ end -}}
+          {{- $tnode := $xr.spec.templateNode | default $cfg.linuxTemplateNode | default $node -}}
+          {{- if and (ne $tnode $node) (not (has $storage ($px.sharedStorages | default list))) }}{{ fail (printf "template is on %s but the VM goes to %s on storage %s, which is not shared (shared: %s)" $tnode $node $storage (join ", " ($px.sharedStorages | default list))) }}{{ end -}}
+          {{- $bridge := $xr.spec.bridge | default $cfg.bridge | default "vmbr1" -}}
+          {{- $tags := join ";" (uniq (sortAlpha (concat ($lx.baseTags | default (list "linux" "crossplane")) ($xr.spec.tags | default list) (list $name)))) -}}
+          {{- $keys := $xr.spec.sshPublicKeys | default $lx.sshPublicKeys | default list -}}
+          {{- if not $keys }}{{ fail "no SSH public key: set linux.sshPublicKeys in the EnvironmentConfig or spec.sshPublicKeys" }}{{ end -}}
+          {{- $obsName := ternary (printf "teardown-%s-%s" $name $rev) (printf "vm-%s-%s" $name $rev) $teardown -}}
+          {{- $obs := (index ($.observed.resources | default dict) $obsName) | default dict -}}
+          {{- $done := gt (int (dig "resource" "status" "atProvider" "manifest" "status" "succeeded" 0 $obs)) 0 -}}
+          {{- $failed := gt (int (dig "resource" "status" "atProvider" "manifest" "status" "failed" 0 $obs)) 0 -}}
+          apiVersion: kubernetes.m.crossplane.io/v1alpha1
+          kind: Object
+          metadata:
+            name: {{ $obsName }}
+            annotations:
+              gotemplating.fn.crossplane.io/composition-resource-name: {{ $obsName }}
+              gotemplating.fn.crossplane.io/ready: {{ if $done }}"True"{{ else }}"False"{{ end }}
+          spec:
+            providerConfigRef: {kind: ClusterProviderConfig, name: default}
+            forProvider:
+              manifest:
+                apiVersion: batch/v1
+                kind: Job
+                metadata:
+                  name: {{ $obsName }}
+                  namespace: talos-automation
+                  labels: {platform.ellin.net/linuxvm: {{ $name }}}
+                spec:
+                  backoffLimit: {{ if $teardown }}1{{ else }}3{{ end }}
+                  activeDeadlineSeconds: 1800
+                  template:
+                    spec:
+                      serviceAccountName: linux-vm
+                      restartPolicy: Never
+                      securityContext:
+                        runAsNonRoot: true
+                        runAsUser: 10001
+                        seccompProfile: {type: RuntimeDefault}
+                      containers:
+                      - name: {{ if $teardown }}destroy{{ else }}create{{ end }}
+                        image: {{ $env.talos.image }}
+                        imagePullPolicy: Always
+                        command: [bash, /scripts/{{ if $teardown }}destroy{{ else }}create{{ end }}-linux-vm.sh]
+                        env:
+                        - {name: NAME, value: {{ $name | quote }}}
+                        - {name: VMID, value: {{ $vmid | quote }}}
+                        - {name: PVE_ENDPOINT, value: {{ $px.endpoint | quote }}}
+                        - {name: PVE_INSECURE, value: {{ if $px.insecureTLS }}"1"{{ else }}"0"{{ end }}}
+                        - {name: HOME, value: /tmp}
+                        {{- if not $teardown }}
+                        - {name: IP, value: {{ $xr.spec.network.ip | quote }}}
+                        - {name: PREFIX, value: {{ $env.network.prefix | quote }}}
+                        - {name: GATEWAY, value: {{ $env.network.gateway | quote }}}
+                        - {name: NAMESERVER, value: {{ $env.network.dns | quote }}}
+                        - {name: SEARCHDOMAIN, value: {{ $env.network.searchDomain | quote }}}
+                        - {name: TARGET_NODE, value: {{ $node | quote }}}
+                        - {name: STORAGE, value: {{ $storage | quote }}}
+                        - {name: TEMPLATE_ID, value: {{ $tmpl | quote }}}
+                        - {name: TEMPLATE_NODE, value: {{ $tnode | quote }}}
+                        - {name: BRIDGE, value: {{ $bridge | quote }}}
+                        - {name: CLONE_TYPE, value: {{ $xr.spec.cloneType | default $lx.cloneType | default "full" | quote }}}
+                        - {name: CORES, value: {{ $xr.spec.cpu | default $lx.cores | quote }}}
+                        - {name: MEMORY_MIB, value: {{ $xr.spec.memoryMiB | default $lx.memoryMiB | quote }}}
+                        - {name: DISK_GIB, value: {{ $xr.spec.diskGiB | default $lx.diskGiB | quote }}}
+                        - {name: USERNAME, value: {{ $xr.spec.username | default $lx.username | default "ubuntu" | quote }}}
+                        - {name: TAGS, value: {{ $tags | quote }}}
+                        - {name: SSH_KEYS, value: {{ join "\n" $keys | quote }}}
+                        {{- end }}
+                        envFrom:
+                        - secretRef: {name: {{ $px.tokenSecretRef.name }}}
+                        securityContext:
+                          allowPrivilegeEscalation: false
+                          capabilities: {drop: [ALL]}
+                        volumeMounts:
+                        - {name: scripts, mountPath: /scripts}
+                      volumes:
+                      - name: scripts
+                        configMap: {name: linux-vm}
+          ---
+          apiVersion: meta.gotemplating.fn.crossplane.io/v1alpha1
+          kind: ClaimConditions
+          conditions:
+          - {type: VMReady, status: {{ if and $done (not $teardown) }}"True"{{ else }}"False"{{ end }}, reason: {{ if $teardown }}{{ if $done }}TornDown{{ else }}TearingDown{{ end }}{{ else if $done }}VMCreated{{ else if $failed }}CreateJobFailed, message: "read kubectl -n talos-automation logs job/vm-{{ $name }}-{{ $rev }}; delete that Job (not the Object) to retry"{{ else }}Creating{{ end }}, target: Composite}
+          ---
+          apiVersion: platform.ellin.net/v1alpha1
+          kind: LinuxVM
+          status:
+            phase: {{ if $teardown }}{{ if $done }}TornDown{{ else }}TearingDown{{ end }}{{ else if $done }}Ready{{ else if $failed }}Failed{{ else }}Creating{{ end }}
+            node: {{ $node }}
+            storage: {{ $storage }}
+            vmid: {{ $vmid }}
+            templateId: {{ $tmpl }}
+            tags: {{ $tags | quote }}
+  - step: ready
+    functionRef: {name: function-auto-ready}
