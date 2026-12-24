@@ -1,5 +1,5 @@
 # Adopted from Terraform (VM 10054 on pve2) and now fully managed by Crossplane (adopt turned off on 2026-12-24): Create/Update are enabled, so a change to
-# cpu, sockets, memory, disk size, bridge or tags here is applied to the VM (cpu/memory changes reboot it). The CPU type is set to x86-64-v2-AES.
+# cpu, cpuType, sockets, memory, disk size, bridge or tags here is applied to the VM (cpu/memory changes reboot it).
 # To stop managing it WITHOUT destroying it: annotate platform.ellin.net/allow-delete=keep-vm and delete this object (the teardown annotation destroys the VM).
 apiVersion: platform.ellin.net/v1alpha1
 kind: LinuxVM
@@ -8,6 +8,7 @@ spec:
   node: pve2
   storage: truenas-fast-storage
   cpu: 2
+  cpuType: host             # keep the CPU type the VM has (Terraform used host)
   sockets: 2                # Terraform gave this VM 2 sockets x 2 cores
   memoryMiB: 8192
   diskGiB: 256

@@ -38,6 +38,7 @@ spec:
               cloneType: {type: string, enum: [linked, full], description: "Default from the EnvironmentConfig linux.cloneType. Linked needs the template's disk on the target storage (else full)."}
               cpu: {type: integer, minimum: 1, description: "Cores per socket."}
               sockets: {type: integer, minimum: 1, description: "CPU sockets (default from the EnvironmentConfig linux.sockets, else 1). Total vCPUs = cpu x sockets."}
+              cpuType: {type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]*$', maxLength: 64, description: "Proxmox CPU type, e.g. host, x86-64-v2-AES (default linux.cpuType from the EnvironmentConfig, else x86-64-v2-AES). host exposes the real CPU features (nested virtualization, some Docker workloads) but ties live migration to identical CPUs."}
               memoryMiB: {type: integer, minimum: 512}
               diskGiB: {type: integer, minimum: 1}
               username: {type: string, pattern: '^[a-z_][a-z0-9_-]*$', description: Default from the EnvironmentConfig.}
