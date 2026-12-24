@@ -82,7 +82,7 @@ spec:
               vmId: {{ $vmid | atoi }}
               tags: {{ splitList ";" $tags | toJson }}
               migrate: true              # a changed spec.node migrates the VM
-              rebootAfterUpdate: true    # changes that need a reboot (cpu, memory) reboot the VM
+              rebootAfterUpdate: false   # never reboot on update; cpu/memory changes apply at the next manual reboot
               started: true
               stopOnDestroy: true
               agent: [{enabled: true, timeout: 5m}]
