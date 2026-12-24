@@ -65,7 +65,8 @@ call POST "/nodes/${TARGET_NODE}/qemu/${VMID}/config" "$TARGET_NODE" \
   --data-urlencode "agent=enabled=1" \
   --data-urlencode "tags=${TAGS}"
 
-cur="$(api GET "/nodes/${TARGET_NODE}/qemu/${VMID}/config" | jq -r '.data.scsi0 // empty | capture("size=(?<s>[0-9]+)G").s // "0"')"
+cur="$(api GET "/nodes/${TARGET_NODE}/qemu/${VMID}/config" | jq -r '.data.scsi0 // "" | capture("size=(?<n>[0-9.]+)(?<u>[KMGT])") | (.n|tonumber) * ({"K":0.0009765625e-3,"M":0.0009765625,"G":1,"T":1024}[.u]) | floor' 2>/dev/null || true)"   # current size in GiB, whatever unit Proxmox reports
+cur="${cur:-0}"
 if (( DISK_GIB > cur )); then echo "resizing scsi0 ${cur}G -> ${DISK_GIB}G"; call PUT "/nodes/${TARGET_NODE}/qemu/${VMID}/resize" "$TARGET_NODE" --data-urlencode "disk=scsi0" --data-urlencode "size=${DISK_GIB}G"; fi
 
 echo "starting..."
