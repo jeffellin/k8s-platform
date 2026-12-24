@@ -11,5 +11,5 @@ spec:
   cpu: 2
   memoryMiB: 4096
   diskGiB: 50
-  tags: [sample, ansible-demo]   # Ansible groups on these, plus linux, crossplane and linux-sample
+  tags: [svc_teleport, tier_ssh, env_dev]   # Ansible groups on these, plus the base tag linux
   network: {ip: 192.168.10.58}

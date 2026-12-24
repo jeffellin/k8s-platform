@@ -44,7 +44,7 @@ spec:
                 type: array
                 default: []
                 maxItems: 20
-                description: "Proxmox tags added to the base tags (linux, crossplane) and the VM name. Ansible groups on these."
+                description: "Proxmox tags added to the base tags (linux, from the EnvironmentConfig linux.baseTags). Ansible groups on these."
                 items: {type: string, maxLength: 32, pattern: '^[A-Za-z0-9][A-Za-z0-9_.-]*$'}
               network:
                 type: object

@@ -44,7 +44,7 @@ spec:
           {{- $tnode := $xr.spec.templateNode | default $cfg.linuxTemplateNode | default $node -}}
           {{- if and (ne $tnode $node) (not (has $storage ($px.sharedStorages | default list))) }}{{ fail (printf "template is on %s but the VM goes to %s on storage %s, which is not shared (shared: %s)" $tnode $node $storage (join ", " ($px.sharedStorages | default list))) }}{{ end -}}
           {{- $bridge := $xr.spec.bridge | default $cfg.bridge | default "vmbr1" -}}
-          {{- $tags := join ";" (uniq (sortAlpha (concat ($lx.baseTags | default (list "linux" "crossplane")) ($xr.spec.tags | default list) (list $name)))) -}}
+          {{- $tags := join ";" (uniq (sortAlpha (concat ($lx.baseTags | default (list "linux")) ($xr.spec.tags | default list)))) -}}
           {{- $keys := $xr.spec.sshPublicKeys | default $lx.sshPublicKeys | default list -}}
           {{- if not $keys }}{{ fail "no SSH public key: set linux.sshPublicKeys in the EnvironmentConfig or spec.sshPublicKeys" }}{{ end -}}
           {{- $obs := (index ($.observed.resources | default dict) "vm") | default dict -}}
