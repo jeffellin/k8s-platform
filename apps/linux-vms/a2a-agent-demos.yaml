@@ -1,0 +1,17 @@
+# Adopted from Terraform (homelab-1): VM 10057 on pve. adopt: true = the provider only OBSERVES the VM, it creates and changes nothing.
+# Compare what the provider sees (kubectl describe environmentvm a2a-agent-demos) with this spec, fix any difference you care about
+# here, then set adopt: false (or delete the line) to let Crossplane manage it: Create/Update are then enabled and a differing
+# cpu type, memory, disk size, bridge or tags are applied (cpu/memory changes reboot the VM).
+# Release without destroying: annotate platform.ellin.net/allow-delete=keep-vm and delete this object.
+apiVersion: platform.ellin.net/v1alpha1
+kind: LinuxVM
+metadata: {name: a2a-agent-demos, namespace: default}
+spec:
+  adopt: true
+  node: pve
+  storage: truenas-fast-storage
+  cpu: 2
+  memoryMiB: 4096
+  diskGiB: 64
+  tags: [env_dev, tier_ssh, svc_teleport]
+  network: {ip: 192.168.10.57}
