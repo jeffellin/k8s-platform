@@ -34,7 +34,10 @@ spec:
           {{- $adopt := eq (toString (dig "spec" "adopt" false $xr)) "true" -}}
           {{- $teardown := eq (dig "metadata" "annotations" "platform.ellin.net/teardown" "" $xr) "true" -}}
           {{- $ipo := splitList "." $xr.spec.network.ip -}}
-          {{- $vmid := printf "%d%03d" (index $ipo 2 | atoi) (index $ipo 3 | atoi) -}}
+          {{- /* VM ID: VLAN 10 = last two octets joined (192.168.10.57 -> 10057); legacy 192.168.1.x = last octet (192.168.1.152 -> 152) */ -}}
+          {{- $vmid := ternary (index $ipo 3) (printf "%d%03d" (index $ipo 2 | atoi) (index $ipo 3 | atoi)) (eq (index $ipo 2) "1") -}}
+          {{- $gw := $xr.spec.network.gateway | default $env.network.gateway -}}
+          {{- $plen := $xr.spec.network.prefix | default $env.network.prefix -}}
           {{- /* placement: node = spec.node, else defaultNode. Nodes missing from the EnvironmentConfig are allowed (any PVE node) if the template ID and storage are given. */ -}}
           {{- $node := $xr.spec.node | default $px.defaultNode -}}
           {{- $cfg := (index ($px.nodes | default dict) $node) | default dict -}}
@@ -104,7 +107,7 @@ spec:
               initialization:
               - datastoreId: {{ $storage | quote }}
                 dns: [{servers: [{{ $env.network.dns | quote }}], domain: {{ $env.network.searchDomain | quote }}}]
-                ipConfig: [{ipv4: [{address: {{ printf "%s/%v" $xr.spec.network.ip $env.network.prefix | quote }}, gateway: {{ $env.network.gateway | quote }}}]}]
+                ipConfig: [{ipv4: [{address: {{ printf "%s/%v" $xr.spec.network.ip $plen | quote }}, gateway: {{ $gw | quote }}}]}]
                 userAccount: [{username: {{ $xr.spec.username | default $lx.username | default "ubuntu" | quote }}, keys: {{ $keys | toJson }}}]
             {{- end }}
           {{- end }}
