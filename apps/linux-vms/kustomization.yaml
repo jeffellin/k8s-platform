@@ -10,3 +10,6 @@ resources:
 - test-new-vlan.yaml
 - vlan10-vm-02.yaml
 - homelab-3-vm-01.yaml
+- linux-vm-01.yaml
+- linux-vm-02.yaml
+- dev-server.yaml
