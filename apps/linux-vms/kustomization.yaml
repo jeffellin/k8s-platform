@@ -7,3 +7,4 @@ resources:
 - linux-sample.yaml
 - a2a-agent-demos.yaml
 - homelab-3-vm-02.yaml
+- test-new-vlan.yaml
