@@ -8,3 +8,5 @@ resources:
 - a2a-agent-demos.yaml
 - homelab-3-vm-02.yaml
 - test-new-vlan.yaml
+- vlan10-vm-02.yaml
+- homelab-3-vm-01.yaml
