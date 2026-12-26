@@ -1,0 +1,15 @@
+# Being adopted from Terraform (VM 10052 on pve). adopt: true = Observe only, nothing on the VM changes.
+# Before setting adopt: false, remove it from Terraform STATE first, then from the homelab-1 config.
+apiVersion: platform.ellin.net/v1alpha1
+kind: LinuxVM
+metadata: {name: vlan10-vm-02, namespace: default}
+spec:
+  adopt: true
+  node: pve
+  storage: vmstore
+  cpu: 4
+  cpuType: host             # keep the CPU type the VM has
+  memoryMiB: 4096
+  diskGiB: 50
+  tags: [env_dev, tier_ssh, svc_teleport]
+  network: {ip: 192.168.10.52}
