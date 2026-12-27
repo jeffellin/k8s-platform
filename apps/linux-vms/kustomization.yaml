@@ -13,3 +13,5 @@ resources:
 - linux-vm-01.yaml
 - linux-vm-02.yaml
 - dev-server.yaml
+- wireguard.yaml
+- inflict.yaml

@@ -1,0 +1,17 @@
+# Being adopted from Terraform (VM 153 on pve, legacy vmbr0). adopt: true = Observe only, nothing on the VM changes.
+# Before setting adopt: false, remove it from Terraform STATE first, then from the homelab-1 config.
+# Turning adopt off also POWERS THE VM ON (the composition sets started: true).
+apiVersion: platform.ellin.net/v1alpha1
+kind: LinuxVM
+metadata: {name: inflict, namespace: default}
+spec:
+  adopt: true
+  node: pve
+  storage: vmstore
+  bridge: vmbr0             # legacy network: the default is vmbr1
+  cpu: 2
+  cpuType: host             # keep the CPU type the VM has
+  memoryMiB: 4096
+  diskGiB: 50
+  tags: [env_prod, tier_ssh, svc_teleport]
+  network: {ip: 192.168.1.153, gateway: 192.168.1.1, prefix: 24}
