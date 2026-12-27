@@ -87,6 +87,7 @@ spec:
               migrate: true              # a changed spec.node migrates the VM
               rebootAfterUpdate: false   # never reboot on update; cpu/memory changes apply at the next manual reboot
               stopOnDestroy: true
+              operatingSystem: [{type: l26}]   # Linux; unset, the provider changes it to "other"
               agent: [{enabled: true, timeout: 5m}]
               cpu: [{cores: {{ $xr.spec.cpu | default $lx.cores }}, sockets: {{ $xr.spec.sockets | default $lx.sockets | default 1 }}, type: {{ $xr.spec.cpuType | default $lx.cpuType | default "x86-64-v2-AES" | quote }}}]
               memory: [{dedicated: {{ $xr.spec.memoryMiB | default $lx.memoryMiB }}}]
