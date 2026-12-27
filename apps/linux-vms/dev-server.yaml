@@ -1,0 +1,16 @@
+# Being adopted from Terraform (VM 216 on pve, legacy vmbr0). adopt: true = Observe only, nothing on the VM changes.
+# Before setting adopt: false, remove it from Terraform STATE first, then from the Terraform config.
+apiVersion: platform.ellin.net/v1alpha1
+kind: LinuxVM
+metadata: {name: dev-server, namespace: default}
+spec:
+  adopt: true
+  node: pve
+  storage: SSD_2TB
+  bridge: vmbr0             # legacy network: the default is vmbr1
+  cpu: 2
+  cpuType: host             # keep the CPU type the VM has
+  memoryMiB: 2048
+  diskGiB: 30
+  tags: [env_dev, tier_ssh, svc_teleport]
+  network: {ip: 192.168.1.216, gateway: 192.168.1.1, prefix: 24}
