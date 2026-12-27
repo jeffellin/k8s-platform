@@ -1,11 +1,11 @@
-# Adopted from Terraform (VM 10054 on pve2) and now fully managed by Crossplane (adopt turned off on 2026-12-24): Create/Update are enabled, so a change to
+# Adopted from Terraform (VM 10054 on pve, moved from pve2 on 2026-12-27) and now fully managed by Crossplane (adopt turned off on 2026-12-24): Create/Update are enabled, so a change to
 # cpu, cpuType, sockets, memory, disk size, bridge or tags here is applied to the VM (cpu/memory changes reboot it).
 # To stop managing it WITHOUT destroying it: annotate platform.ellin.net/allow-delete=keep-vm and delete this object (the teardown annotation destroys the VM).
 apiVersion: platform.ellin.net/v1alpha1
 kind: LinuxVM
 metadata: {name: homelab-3-vm-02, namespace: default}
 spec:
-  node: pve2
+  node: pve
   storage: truenas-fast-storage
   cpu: 2
   cpuType: host             # keep the CPU type the VM has (Terraform used host)

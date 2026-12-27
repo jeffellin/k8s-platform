@@ -1,10 +1,10 @@
-# Adopted from Terraform (VM 10053 on pve2) and fully managed by Crossplane: changes to cpu, cpuType, memory, disk size, bridge or tags are applied to the VM.
+# Adopted from Terraform (VM 10053 on pve, moved from pve2 on 2026-12-27) and fully managed by Crossplane: changes to cpu, cpuType, memory, disk size, bridge or tags are applied to the VM.
 # cpu/memory changes apply at its next manual reboot. To stop managing it WITHOUT destroying it: annotate platform.ellin.net/allow-delete=keep-vm and delete this object.
 apiVersion: platform.ellin.net/v1alpha1
 kind: LinuxVM
 metadata: {name: homelab-3-vm-01, namespace: default}
 spec:
-  node: pve2
+  node: pve
   storage: truenas-fast-storage
   cpu: 2
   cpuType: host             # keep the CPU type the VM has
