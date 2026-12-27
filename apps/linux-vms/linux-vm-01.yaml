@@ -1,10 +1,9 @@
-# Being adopted from Terraform (VM 210 on pve3, legacy vmbr0). adopt: true = Observe only, nothing on the VM changes.
-# Before setting adopt: false, remove it from Terraform STATE first, then from the Terraform config.
+# Adopted from Terraform (VM 210 on pve3, legacy vmbr0) and fully managed by Crossplane: changes to cpu, cpuType, memory, disk size, bridge or tags are applied to the VM.
+# cpu/memory changes apply at its next manual reboot. Do not edit network.ip: the VM ID comes from it. To stop managing it WITHOUT destroying it: annotate platform.ellin.net/allow-delete=keep-vm and delete this object.
 apiVersion: platform.ellin.net/v1alpha1
 kind: LinuxVM
 metadata: {name: linux-vm-01, namespace: default}
 spec:
-  adopt: true
   node: pve3
   storage: synology
   bridge: vmbr0             # legacy network: the default is vmbr1
