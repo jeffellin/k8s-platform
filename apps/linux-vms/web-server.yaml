@@ -1,0 +1,16 @@
+# Being adopted (VM 251 on pve3, legacy vmbr0; not in any Terraform state). adopt: true = Observe only, nothing on the VM changes.
+# Turning adopt off applies these tags, so Ansible's dynamic inventory picks the VM up: remove its ansible/inventory/static.yml entry then.
+apiVersion: platform.ellin.net/v1alpha1
+kind: LinuxVM
+metadata: {name: web-server, namespace: default}
+spec:
+  adopt: true
+  node: pve3
+  storage: SSD_2TB_1
+  bridge: vmbr0             # legacy network: the default is vmbr1
+  cpu: 4
+  cpuType: host             # keep the CPU type the VM has
+  memoryMiB: 8192
+  diskGiB: 100
+  tags: [env_prod, tier_ssh, requestable, svc_teleport]
+  network: {ip: 192.168.1.251, gateway: 192.168.1.1, prefix: 24}

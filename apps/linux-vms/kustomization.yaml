@@ -22,3 +22,4 @@ resources:
 - hermes.yaml
 - demo-postgres-db.yaml
 - tools-host.yaml
+- web-server.yaml
