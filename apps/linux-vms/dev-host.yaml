@@ -1,10 +1,10 @@
-# Being adopted from Terraform (VM 218 on pve, legacy vmbr0). adopt: true = Observe only, nothing on the VM changes.
-# Before setting adopt: false, remove it from Terraform STATE first, then from the homelab-1 config.
+# Adopted from Terraform (VM 218 on pve, legacy vmbr0) and fully managed by Crossplane: changes to cpu, cpuType, memory, disk, bridge or tags are applied to the VM.
+# Power state is not managed: start and stop it in Proxmox. Do not edit network.ip: the VM ID comes from it.
+# To stop managing it WITHOUT destroying it: annotate platform.ellin.net/allow-delete=keep-vm and delete this object.
 apiVersion: platform.ellin.net/v1alpha1
 kind: LinuxVM
 metadata: {name: dev-host, namespace: default}
 spec:
-  adopt: true
   node: pve
   storage: SSD_2TB
   bridge: vmbr0             # legacy network: the default is vmbr1
