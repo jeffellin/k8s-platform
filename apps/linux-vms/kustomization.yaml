@@ -15,3 +15,4 @@ resources:
 - dev-server.yaml
 - wireguard.yaml
 - inflict.yaml
+- dev-coding-env.yaml

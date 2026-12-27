@@ -1,0 +1,18 @@
+# Being adopted from Terraform (VM 10055 on pve2). adopt: true = Observe only, nothing on the VM changes.
+# Before setting adopt: false, remove it from Terraform STATE first, then from the homelab-3 config.
+apiVersion: platform.ellin.net/v1alpha1
+kind: LinuxVM
+metadata: {name: dev-coding-env, namespace: default}
+spec:
+  adopt: true
+  node: pve2
+  storage: local-lvm
+  cpu: 2
+  cpuType: host             # keep the CPU type the VM has
+  sockets: 2                # 2 sockets x 2 cores
+  memoryMiB: 8192
+  diskGiB: 256
+  diskDiscard: true         # local-lvm is thin: give space freed by Docker builds back
+  diskSsd: true
+  tags: [env_dev, tier_ssh, svc_teleport, svc_docker]
+  network: {ip: 192.168.10.55}
