@@ -1,10 +1,10 @@
-# Being adopted from Terraform (VM 215 on pve2, legacy vmbr0). adopt: true = Observe only, nothing on the VM changes.
-# Before setting adopt: false, remove it from Terraform STATE first, then from the homelab-3 config.
+# Adopted from Terraform (VM 215 on pve2, legacy vmbr0) and fully managed by Crossplane: changes to cpu, cpuType, memory, disk, bridge or tags are applied to the VM.
+# Runs Gitea, Traefik, Prometheus and RustFS (s3.ellin.net, Terraform state). Power state is not managed. Do not edit network.ip: the VM ID comes from it.
+# After editing, check Proxmox pending changes: the provider may queue removal of the cloud-init drive (ide2).
 apiVersion: platform.ellin.net/v1alpha1
 kind: LinuxVM
 metadata: {name: tools-host, namespace: default}
 spec:
-  adopt: true
   node: pve2
   storage: truenas-fast-storage
   bridge: vmbr0             # legacy network: the default is vmbr1
