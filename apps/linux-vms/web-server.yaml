@@ -1,10 +1,10 @@
-# Being adopted (VM 251 on pve3, legacy vmbr0; not in any Terraform state). adopt: true = Observe only, nothing on the VM changes.
-# Turning adopt off applies these tags, so Ansible's dynamic inventory picks the VM up: remove its ansible/inventory/static.yml entry then.
+# VM 251 on pve3, legacy vmbr0. Fully managed by Crossplane: changes to cpu, cpuType, memory, disk, bridge or tags are applied to the VM.
+# Power state is not managed: start and stop it in Proxmox. Do not edit network.ip: the VM ID comes from it.
+# To stop managing it WITHOUT destroying it: annotate platform.ellin.net/allow-delete=keep-vm and delete this object.
 apiVersion: platform.ellin.net/v1alpha1
 kind: LinuxVM
 metadata: {name: web-server, namespace: default}
 spec:
-  adopt: true
   node: pve3
   storage: SSD_2TB_1
   bridge: vmbr0             # legacy network: the default is vmbr1
