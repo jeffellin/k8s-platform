@@ -1,0 +1,16 @@
+# Being adopted from Terraform (VM 218 on pve, legacy vmbr0). adopt: true = Observe only, nothing on the VM changes.
+# Before setting adopt: false, remove it from Terraform STATE first, then from the homelab-1 config.
+apiVersion: platform.ellin.net/v1alpha1
+kind: LinuxVM
+metadata: {name: dev-host, namespace: default}
+spec:
+  adopt: true
+  node: pve
+  storage: SSD_2TB
+  bridge: vmbr0             # legacy network: the default is vmbr1
+  cpu: 4
+  cpuType: host             # keep the CPU type the VM has
+  memoryMiB: 8192
+  diskGiB: 128
+  tags: [env_prod, tier_ssh, svc_teleport, uses_nfs]
+  network: {ip: 192.168.1.218, gateway: 192.168.1.1, prefix: 24}

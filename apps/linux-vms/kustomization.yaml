@@ -16,3 +16,9 @@ resources:
 - wireguard.yaml
 - inflict.yaml
 - dev-coding-env.yaml
+- httpbin-basic.yaml
+- nginx-server.yaml
+- dev-host.yaml
+- hermes.yaml
+- demo-postgres-db.yaml
+- tools-host.yaml
