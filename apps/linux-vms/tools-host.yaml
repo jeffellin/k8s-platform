@@ -1,11 +1,11 @@
-# Adopted from Terraform (VM 215 on pve2, legacy vmbr0) and fully managed by Crossplane: changes to cpu, cpuType, memory, disk, bridge or tags are applied to the VM.
+# Adopted from Terraform (VM 215 on pve, moved from pve2 on 2026-12-27, legacy vmbr0) and fully managed by Crossplane: changes to cpu, cpuType, memory, disk, bridge or tags are applied to the VM.
 # Runs Gitea, Traefik, Prometheus and RustFS (s3.ellin.net, Terraform state). Power state is not managed. Do not edit network.ip: the VM ID comes from it.
 # After editing, check Proxmox pending changes: the provider may queue removal of the cloud-init drive (ide2).
 apiVersion: platform.ellin.net/v1alpha1
 kind: LinuxVM
 metadata: {name: tools-host, namespace: default}
 spec:
-  node: pve2
+  node: pve
   storage: truenas-fast-storage
   bridge: vmbr0             # legacy network: the default is vmbr1
   cpu: 4
