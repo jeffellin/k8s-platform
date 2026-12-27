@@ -8,4 +8,4 @@ spec:
     controlPlaneIP: 192.168.10.71
     workerIPs: [192.168.10.72, 192.168.10.73]
   controlPlane: {node: pve, storage: local-lvm}
-  workers: {count: 2, storage: truenas-fast-storage, placement: [{node: pve}, {node: pve2}]}
+  workers: {count: 2, storage: truenas-fast-storage, placement: [{node: pve}, {node: pve}]}

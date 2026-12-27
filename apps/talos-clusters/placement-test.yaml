@@ -8,4 +8,4 @@ spec:
   network:
     controlPlaneIP: 192.168.10.64
     workerIPs: [192.168.10.68, 192.168.10.70]
-  workers: {count: 2, placement: [{}, {node: pve2}]}
+  workers: {count: 2, placement: [{}, {node: pve}]}
