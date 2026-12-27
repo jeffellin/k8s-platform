@@ -41,6 +41,8 @@ spec:
               cpuType: {type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]*$', maxLength: 64, description: "Proxmox CPU type, e.g. host, x86-64-v2-AES (default linux.cpuType from the EnvironmentConfig, else x86-64-v2-AES). host exposes the real CPU features (nested virtualization, some Docker workloads) but ties live migration to identical CPUs."}
               memoryMiB: {type: integer, minimum: 512}
               diskGiB: {type: integer, minimum: 1}
+              diskDiscard: {type: boolean, description: "Pass the guest's discard/trim through to storage, so thin pools get freed space back. Unset: provider default (off)."}
+              diskSsd: {type: boolean, description: "Present the system disk to the guest as an SSD. Unset: provider default (off)."}
               username: {type: string, pattern: '^[a-z_][a-z0-9_-]*$', description: Default from the EnvironmentConfig.}
               sshPublicKeys: {type: array, maxItems: 10, items: {type: string, pattern: '^(ssh-|ecdsa-|sk-)'}, description: "Authorized public key lines. Default: linux.sshPublicKeys in the EnvironmentConfig."}
               tags:
