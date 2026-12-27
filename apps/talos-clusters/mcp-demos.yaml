@@ -4,7 +4,7 @@ apiVersion: platform.ellin.net/v1alpha1
 kind: TalosCluster
 metadata: {name: mcp-demos, namespace: default}
 spec:
-  node: pve2
+  node: pve
   storage: truenas-fast-storage
   network:
     controlPlaneIP: 192.168.10.63
