@@ -1,0 +1,14 @@
+# Throwaway test VM on pve3, legacy vmbr0. VM 220 (ip-manager assignment 84).
+# Remove: annotate platform.ellin.net/teardown=true, wait for TornDown, delete this file, DELETE the assignment.
+apiVersion: platform.ellin.net/v1alpha1
+kind: LinuxVM
+metadata: {name: test-pve3, namespace: default}
+spec:
+  node: pve3
+  storage: SSD_2TB_1
+  bridge: vmbr0
+  cpu: 1
+  memoryMiB: 1024
+  diskGiB: 30
+  tags: [env_dev]
+  network: {ip: 192.168.1.220, gateway: 192.168.1.1, prefix: 24}
