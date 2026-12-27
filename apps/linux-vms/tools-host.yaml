@@ -1,0 +1,16 @@
+# Being adopted from Terraform (VM 215 on pve2, legacy vmbr0). adopt: true = Observe only, nothing on the VM changes.
+# Before setting adopt: false, remove it from Terraform STATE first, then from the homelab-3 config.
+apiVersion: platform.ellin.net/v1alpha1
+kind: LinuxVM
+metadata: {name: tools-host, namespace: default}
+spec:
+  adopt: true
+  node: pve2
+  storage: truenas-fast-storage
+  bridge: vmbr0             # legacy network: the default is vmbr1
+  cpu: 4
+  cpuType: host             # keep the CPU type the VM has
+  memoryMiB: 4096
+  diskGiB: 50
+  tags: [env_prod, tier_ssh, svc_gitea, svc_prometheus, svc_teleport, svc_traefik, uses_nfs]
+  network: {ip: 192.168.1.215, gateway: 192.168.1.1, prefix: 24}
