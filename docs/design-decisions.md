@@ -71,6 +71,10 @@ EnvironmentConfig (now `cloud-init-shared`). pve2's old `local-lvm` override was
 kind can leave existing clusters' `Object`s reporting an immutable-field error until the Job revision (`$rev` in the composition) is bumped. Lesson from the first
 test cluster: a cluster merged in the same Flux window as a composition change can render its Jobs with the old composition; merge the XR after the composition has synced.
 
+**LinuxVM cloud-init drives default to `local-lvm` (2026-12-27).** Unlike Talos VMs above, a LinuxVM should be able to run without the NAS.
+`spec.cloudInitStorage` overrides `linux.cloudInitStorage` in the EnvironmentConfig. An offline migration copies a `local-lvm` drive (seen with
+`test-pve3`, `pve3` to `pve`); live migration is not tested. The setting applies at creation only, so move an existing drive by hand (`qm set`).
+
 **Parallel clones can race on TrueNAS LUN IDs (found 2026-11-23, #86).** The `truenasplugin` picks a LUN ID per zvol without a lock, so four VMs cloned at once on `pve2`
 got LUN 34 twice; the node never saw the device and the VM start failed after 600 retries ("Could not locate by-path device for LUN 34"). The start task's log begins with
 "generating cloud-init ISO", which looks like a cloud-init problem and is not. Manual fix: give one extent an unused LUN ID in the target, rescan the node, delete the failed clone Jobs. Prevention is tracked in #86.
