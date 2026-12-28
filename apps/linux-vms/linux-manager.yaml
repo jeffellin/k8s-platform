@@ -10,5 +10,5 @@ spec:
   cpu: 4
   memoryMiB: 16384
   diskGiB: 128
-  tags: [env_prod, tier_ssh, svc_teleport]
+  tags: [env_prod, tier_ssh, svc_teleport, svc_docker]
   network: {ip: 192.168.3.3, gateway: 192.168.3.1, prefix: 24}
