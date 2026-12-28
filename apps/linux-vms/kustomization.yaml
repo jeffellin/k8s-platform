@@ -24,3 +24,4 @@ resources:
 - tools-host.yaml
 - web-server.yaml
 - test-pve3.yaml
+- test-pvem.yaml
