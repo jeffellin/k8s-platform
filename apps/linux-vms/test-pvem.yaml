@@ -1,0 +1,12 @@
+# Throwaway test VM on pvem, VLAN 10. VM 10059 (ip-manager assignment 91). Storage, bridge and template are pvem's EnvironmentConfig defaults.
+# Remove: annotate platform.ellin.net/teardown=true, wait for TornDown, delete this file, DELETE the assignment.
+apiVersion: platform.ellin.net/v1alpha1
+kind: LinuxVM
+metadata: {name: test-pvem, namespace: default}
+spec:
+  node: pvem
+  cpu: 1
+  memoryMiB: 1024
+  diskGiB: 30
+  tags: [env_dev]
+  network: {ip: 192.168.10.59}
