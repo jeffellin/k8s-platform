@@ -25,3 +25,4 @@ resources:
 - web-server.yaml
 - test-pve3.yaml
 - test-pvem.yaml
+- linux-manager.yaml
