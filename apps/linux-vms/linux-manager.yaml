@@ -1,0 +1,14 @@
+# linux-manager on pvem, VLAN 3 (vmbr3). VM 3003 (ip-manager assignment 93). Disk on pvem's local-lvm; template is its EnvironmentConfig default.
+# Remove: annotate platform.ellin.net/teardown=true, wait for TornDown, delete this file, DELETE the assignment.
+apiVersion: platform.ellin.net/v1alpha1
+kind: LinuxVM
+metadata: {name: linux-manager, namespace: default}
+spec:
+  node: pvem
+  storage: local-lvm
+  bridge: vmbr3
+  cpu: 4
+  memoryMiB: 16384
+  diskGiB: 128
+  tags: [env_prod, tier_ssh, svc_teleport]
+  network: {ip: 192.168.3.3, gateway: 192.168.3.1, prefix: 24}
