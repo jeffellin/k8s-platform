@@ -3,7 +3,7 @@
 # the token is referenced by Secret name; the Secret is created out of band (not in Git).
 #
 # Templates: a full clone to another node needs shared storage, and local-lvm is not shared, so each node
-# that hosts Talos VMs needs its own template. `pve` has VM 9100 (Talos v1.14.5). `pve2` uses 9102, a full clone of 9100 on shared storage, so it can be cloned to pve2;
+# that hosts Talos VMs needs its own template. `pve` has VM 9100 (Talos v1.14.5). 9102 and 9104 are full clones on shared storage for cloning to another node;
 # a node whose template is not owned by `pve` needs TEMPLATE_NODE support (backlog F19). Add pve3 when a template exists (hack/build-talos-template.sh).
 apiVersion: apiextensions.crossplane.io/v1beta1
 kind: EnvironmentConfig
@@ -25,15 +25,12 @@ data:
           v1.14.8: 9103
           v1.14.6: 9101
           v1.14.5: 9100
-      pve2:
-        storage: truenas-fast-storage   # must be shared: Proxmox rejects a cross-node clone (template is owned by pve) onto local-lvm
-        bridge: vmbr1                   # verified: vmbr1 on pve2 has the VLAN 10 uplink (nic0.10)
-        linuxTemplate: 9003             # LinuxVM default: Ubuntu 24.04 cloud-init template on pve2 (disk on truenas-fast-storage)
-        templates:
-          v1.14.8: 9104          # full clone of 9103 on shared storage (owned by node pve)
-          v1.14.5: 9102          # full clone of 9100 on shared storage (owned by node pve; TEMPLATE_NODE defaults to pve)
       pve3:                             # LinuxVM only (no Talos templates here). No storage/bridge default yet: set spec.storage (and spec.bridge if not vmbr1) on each LinuxVM.
         linuxTemplate: 9000             # ubuntu-noble-template on pve3
+      pvem:                             # LinuxVM only (no Talos templates here). NVMe local-lvm, so VMs do not depend on the NAS.
+        storage: local-lvm
+        bridge: vmbr1                   # VLAN 10 uplink (nic0.10); gateway 192.168.10.1 answered on this bridge (2026-12-28)
+        linuxTemplate: 9004             # ubuntu-2404-template-pvem: copy of 9001 on pvem's local-lvm
   network:
     prefix: 22                   # VLAN 10 = 192.168.8.0/22 (native on vmbr1, no VLAN tag)
     gateway: 192.168.10.1
@@ -56,6 +53,7 @@ data:
     defaultTemplate: null        # optional fallback template ID for nodes without linuxTemplate
     baseTags: [linux, crossplane]   # always applied; spec.tags are added, nothing else (no VM-name tag). Ansible's Proxmox inventory groups on these
     cloneType: full              # linked | full
+    cloudInitStorage: local-lvm  # cloud-init drive (spec.cloudInitStorage overrides). Node-local, so no NAS dependency; an offline migration copies it.
   talos:
     version: v1.14.5
     schematic: 88d1f7a5c4f1d3aba7df787c448c1d3d008ed29cfb34af53fa0df4336a56040b

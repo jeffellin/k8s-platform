@@ -43,6 +43,8 @@ spec:
           {{- $cfg := (index ($px.nodes | default dict) $node) | default dict -}}
           {{- $storage := $xr.spec.storage | default $cfg.storage -}}
           {{- if not $storage }}{{ fail (printf "node %s is not in the EnvironmentConfig: set spec.storage (and spec.templateId)" $node) }}{{ end -}}
+          {{- /* cloud-init drive storage (creation only): spec, else linux.cloudInitStorage, else the system disk's storage. */ -}}
+          {{- $ciStorage := $xr.spec.cloudInitStorage | default $lx.cloudInitStorage | default $storage -}}
           {{- $tmpl := $xr.spec.templateId | default $cfg.linuxTemplate | default $lx.defaultTemplate -}}
           {{- if and (not $tmpl) (not $adopt) }}{{ fail (printf "no Linux template for node %s: set spec.templateId, nodes.%s.linuxTemplate or linux.defaultTemplate in the EnvironmentConfig" $node $node) }}{{ end -}}
           {{- $tnode := $xr.spec.templateNode | default $cfg.linuxTemplateNode | default $node -}}
@@ -107,7 +109,7 @@ spec:
                 datastoreId: {{ $storage | quote }}
                 {{- end }}
               initialization:
-              - datastoreId: {{ $storage | quote }}
+              - datastoreId: {{ $ciStorage | quote }}
                 dns: [{servers: [{{ $env.network.dns | quote }}], domain: {{ $env.network.searchDomain | quote }}}]
                 ipConfig: [{ipv4: [{address: {{ printf "%s/%v" $xr.spec.network.ip $plen | quote }}, gateway: {{ $gw | quote }}}]}]
                 userAccount: [{username: {{ $xr.spec.username | default $lx.username | default "ubuntu" | quote }}, keys: {{ $keys | toJson }}}]
